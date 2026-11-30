@@ -6,7 +6,7 @@ cleared when every drone is destroyed. Break more of the blocks before the
 last drone falls to earn more stars.
 
 Controls
-    Mouse / Left-Right / A-D   move the paddle
+    Left-Right / A-D   move the paddle
     Mouse position             aim (while the orb is docked)
     Click / Space              launch the orb
     Space (as the orb lands)   PERFECT BOUNCE - charges the orb: a bit faster
