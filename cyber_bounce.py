@@ -180,7 +180,18 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 5 // O.S. CORE",
+        "name": "SECTOR 5 // CROSSFIRE",
+        "map": [
+            "D....cc....D",
+            ".ss.gggg.ss.",
+            "..ssgDDgss..",
+            "...gsccsg...",
+            "..ssggggss..",
+            ".gg......gg.",
+        ],
+    },
+    {
+        "name": "SECTOR 6 // O.S. CORE",
         "map": [
             ".Dc......cD.",
             "ggxxssssxxgg",
@@ -191,7 +202,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 6 // REACTOR",
+        "name": "SECTOR 7 // REACTOR",
         "map": [
             "............",
             ".x..xxxx..x.",
@@ -202,7 +213,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 7 // MINEFIELD",
+        "name": "SECTOR 8 // MINEFIELD",
         "map": [
             "g.cDg..gDc.g",
             ".s.s.ss.s.s.",
@@ -213,7 +224,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 8 // ARMADA",
+        "name": "SECTOR 9 // ARMADA",
         "map": [
             "x.D.D..D.D.x",
             "ssggggggggss",
@@ -226,7 +237,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 9 // THE HIVE",
+        "name": "SECTOR 10 // THE HIVE",
         "map": [
             "D.D.D..D.D.D",
             "cgcgcgcgcgcg",
@@ -236,7 +247,18 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 10 // BULWARK",
+        "name": "SECTOR 11 // GEMINI",
+        "map": [
+            "..ss....ss..",
+            ".sggs..sggs.",
+            "xgDDgccgDDgx",
+            ".scgs..sgcs.",
+            "..ss.DD.ss..",
+            ".x..x..x..x.",
+        ],
+    },
+    {
+        "name": "SECTOR 12 // BULWARK",
         "map": [
             "..gDggggDg..",
             ".xx..cc..xx.",
@@ -247,7 +269,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 11 // DRONE FACTORY",
+        "name": "SECTOR 13 // DRONE FACTORY",
         "map": [
             ".D.D.D.D.D..",
             "xxssssssxx..",
@@ -258,7 +280,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 12 // MOTHERSHIP",
+        "name": "SECTOR 14 // MOTHERSHIP",
         "map": [
             "....xDDx....",
             "...xscsscx..",
@@ -269,7 +291,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 13 // OVERSEER",
+        "name": "SECTOR 15 // OVERSEER",
         "boss": True,
         "map": [
             "............",

@@ -4,7 +4,7 @@ A sci-fi brick breaker made with [Pygame Zero](https://pygame-zero.readthedocs.i
 
 Rogue drones have built fortresses in orbit. Aim your plasma orb, launch it off
 your hover-paddle, and bounce it through their defences. Destroy every drone to
-clear a sector, and fight your way through 13 of them to the Overseer.
+clear a sector, and fight your way through 15 of them to the Overseer.
 
 ## Running the game
 
