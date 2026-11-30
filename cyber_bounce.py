@@ -77,6 +77,9 @@ PERFECT_SPEED_MAX = BALL_SPEED_MAX * PERFECT_SPEED_BOOST
 PERFECT_DAMAGE = 2
 PERFECT_POWERUP_CHANCE = 0.32     # capsule chance for blocks it destroys
 PERFECT_BONUS = 30
+PERFECT_CHIME_NOTES = ("G4", "E5")
+PERFECT_CHIME_TIME = 0.12
+PERFECT_CHIME_VOLUME = 0.3        # 0 is silent, 1 is as loud as other sounds
 START_LIVES = 3
 
 # Beam power-up: a beam straight up from the paddle that follows it while it
@@ -320,6 +323,21 @@ def sfx(note, duration=0.06):
     """Play a synthesised tone; silently skip if audio is unavailable."""
     try:
         tone.play(note, duration)
+    except Exception:
+        pass
+
+
+def perfect_chime():
+    """A quiet chord that sits on top of the paddle's C4 bounce note.
+
+    Nothing else plays these notes at this length, so turning them down
+    doesn't affect any other sound.
+    """
+    try:
+        for note in PERFECT_CHIME_NOTES:
+            sound = tone.create(note, PERFECT_CHIME_TIME)
+            sound.set_volume(PERFECT_CHIME_VOLUME)
+            sound.play()
     except Exception:
         pass
 
@@ -647,7 +665,7 @@ class Game:
         self.particles.append({"ring": True, "x": ball.x, "y": ball.y, "r": 8,
                                "life": 0.3, "max": 0.3, "color": YELLOW})
         self.shake = max(self.shake, 4)
-        sfx("E6", 0.08)
+        perfect_chime()
 
     def update_aim(self, mouse_pos):
         ball = next((b for b in self.balls if b.attached), None)
