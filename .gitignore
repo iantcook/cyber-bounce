@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+*.pyc
+
+# Each player keeps their own score; the game creates this file.
+high_score.json
