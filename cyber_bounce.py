@@ -90,6 +90,12 @@ BEAM_TIME = 0.5                   # how many seconds the beam lasts
 BEAM_FADE = 0.15                  # it fades out over the end of that time
 BEAM_MAX_SHOTS = 3
 
+# Drones take turns firing at the paddle. A hit jams (shrinks) it for a moment.
+DRONE_FIRE_GAP = (5.0, 2.8)       # seconds between shots: first sector, last
+DRONE_CHARGE = 0.7                # the drone's eye flares this long beforehand
+DRONE_BOLT_SPEED = 200
+DRONE_JAM_TIME = 2.0
+
 # Boss: the last sector. It sweeps from side to side, speeds up and fires more
 # as it loses health, and its bolts jam (shrink) the paddle for a while.
 BOSS_HP = 30
@@ -409,6 +415,7 @@ class Block:
                          GRID_TOP + row * CELL_H + 2,
                          CELL_W - 6, CELL_H - 4)
         self.flash = 0.0
+        self.charge = 0.0              # seconds until it fires, for drones
         self.phase = random.uniform(0, math.tau)
         if kind == "s":
             self.make_cracks(random.Random(col * 31 + row * 977 + 5))
@@ -491,6 +498,7 @@ class Boss(Block):
         self.attacks = []              # shuffled attacks still to come
         self.shield = 0
         self.shield_timer = 0.0
+        self.charge = 0.0              # only used by ordinary drones
         self.make_cracks(random.Random())
 
     def hull(self):
@@ -635,6 +643,7 @@ class Game:
         if level.get("boss"):
             self.blocks.append(Boss())
         self.clear_attacks()
+        self.drone_timer = self.drone_gap()
         self.breakable_total = sum(1 for b in self.blocks if b.breakable)
         self.paddle_x = WIDTH / 2
         self.paddle_w = PADDLE_W
@@ -1002,19 +1011,51 @@ class Game:
     # ------------------------------------------------------ boss attacks ---
     def clear_attacks(self):
         self.bolts = []
+        for block in self.blocks:
+            block.charge = 0.0         # nobody is left partway through a shot
         self.lance = None
         self.jam_timer = 0.0
         self.jam_guard = 0.0
 
-    def jam_paddle(self, x, y):
+    def jam_paddle(self, x, y, seconds=JAM_TIME):
         self.burst(x, y, RED, 20)
         if self.jam_timer > 0 or self.jam_guard > 0:
             return                     # no chaining jams together
-        self.jam_timer = JAM_TIME
+        self.jam_timer = seconds
         self.jam_guard = JAM_GUARD     # counts down once the jam ends
         self.shake = max(self.shake, 8)
         self.floaters.append([self.paddle_x, PADDLE_Y - 30, "JAMMED!", 1.2, RED])
         sfx("D2", 0.2)
+
+    def drone_gap(self):
+        """Seconds until the next drone shot; shorter in later sectors."""
+        first, last = DRONE_FIRE_GAP
+        progress = self.level_index / max(1, len(LEVELS) - 1)
+        return (first + (last - first) * progress) * random.uniform(0.75, 1.25)
+
+    def update_drones(self, dt):
+        """One drone at a time charges up, then fires at the paddle."""
+        if any(b.attached for b in self.balls):
+            return
+        drones = [b for b in self.blocks if b.kind == "D"]
+        for drone in drones:
+            if drone.charge > 0:
+                drone.charge -= dt
+                if drone.charge <= 0:
+                    drone.charge = 0.0
+                    self.fire_drone(drone)
+        self.drone_timer -= dt
+        if self.drone_timer <= 0 and drones:
+            self.drone_timer = self.drone_gap()
+            random.choice(drones).charge = DRONE_CHARGE
+
+    def fire_drone(self, drone):
+        x, y = drone.rect.centerx, drone.rect.centery
+        aim = math.atan2(self.paddle_x - x, PADDLE_Y - y)
+        self.bolts.append({"kind": "drone", "x": x, "y": y,
+                           "vx": math.sin(aim) * DRONE_BOLT_SPEED,
+                           "vy": math.cos(aim) * DRONE_BOLT_SPEED})
+        sfx("G3", 0.05)
 
     def update_boss(self, dt):
         # everything holds still while the orbs are held for the beam
@@ -1027,6 +1068,7 @@ class Game:
             if boss.fire_timer <= 0:
                 boss.fire_timer = BOSS_PHASES[boss.stage][1]
                 self.boss_attack(boss, boss.next_attack())
+        self.update_drones(dt)
         self.update_lance(dt)
         self.update_bolts(dt)
 
@@ -1092,7 +1134,8 @@ class Game:
                 sfx("E5", 0.06)
             elif paddle.collidepoint(bolt["x"], bolt["y"]):
                 self.bolts.remove(bolt)
-                self.jam_paddle(bolt["x"], bolt["y"])
+                self.jam_paddle(bolt["x"], bolt["y"],
+                                DRONE_JAM_TIME if bolt["kind"] == "drone" else JAM_TIME)
             elif bolt["y"] > HEIGHT + 20 or not -20 < bolt["x"] < WIDTH + 20:
                 self.bolts.remove(bolt)
 
@@ -1244,6 +1287,7 @@ class Game:
             self.total_stars.append(stars)
             self.score += 500 * stars
             self.record_score()
+            self.clear_attacks()
             self.state = "clear"
             for _ in range(4):
                 self.burst(random.uniform(200, WIDTH - 200),
@@ -1416,7 +1460,13 @@ class Game:
             d = math.hypot(dx, dy) or 1
             ex, ey = dx / d * 5, dy / d * 5
         eye_color = RED if hurt else YELLOW
-        screen.draw.filled_circle((cx + ex, cy + ey), 6, eye_color)
+        size = 6
+        if b.charge > 0:               # about to fire
+            ready = 1 - b.charge / DRONE_CHARGE
+            draw_glow((cx, cy), 40, shade(RED, round(0.5 + ready, 1)))
+            eye_color = RED
+            size = 6 + 3 * ready
+        screen.draw.filled_circle((cx + ex, cy + ey), size, eye_color)
         screen.draw.filled_circle((cx + ex * 1.3, cy + ey * 1.3), 2, WHITE)
         # antenna
         screen.draw.line((cx, cy - 14), (cx, cy - 20), GREY)
@@ -1558,10 +1608,12 @@ class Game:
                                      (pos[0] + math.cos(a) * 17, pos[1] + math.sin(a) * 17), ORANGE)
                 screen.draw.filled_circle(pos, 4, YELLOW)
                 continue
+            small = bolt["kind"] == "drone"
+            color, size = (PINK, 4) if small else (RED, 5)
             tail = (pos[0] - bolt["vx"] * 0.07, pos[1] - bolt["vy"] * 0.07)
-            draw_glow(pos, 24, RED)
-            pygame.draw.line(screen.surface, RED, tail, pos, 5)
-            screen.draw.filled_circle(pos, 5, WHITE)
+            draw_glow(pos, 18 if small else 24, color)
+            pygame.draw.line(screen.surface, color, tail, pos, size)
+            screen.draw.filled_circle(pos, size, WHITE)
 
     def draw_aim(self):
         ball = next((b for b in self.balls if b.attached), None)
