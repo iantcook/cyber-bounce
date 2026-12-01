@@ -137,12 +137,13 @@ JAM_PADDLE_W = 50
 BORAX_HP = 15
 BORAX_POINTS = 600
 BORAX_R = 48
-BORAX_SPEED = (160, 185, 210)     # one for each phase
+BORAX_SPEED = (130, 150, 170)     # one for each phase
 BORAX_TURN = 5.0                  # how fast it turns to face where it's going
-BORAX_WEAK = math.radians(80)     # half the width of the weak spot
+BORAX_WEAK = math.radians(90)     # half the width of the weak spot
+BORAX_STUN_DAMAGE = 3             # each hit on it counts this many times
 BORAX_STUN = 10.0
-BORAX_JAM_TIME = 2.5              # how long hitting the paddle jams it
-BORAX_FIRE_GAP = (0, 3.2, 2.6)    # seconds between shots; it doesn't in phase 1
+BORAX_JAM_TIME = 2.0              # how long hitting the paddle jams it
+BORAX_FIRE_GAP = (0, 4.0, 3.4)    # seconds between shots; it doesn't in phase 1
 BORAX_SEEKER = 0.2                # chance a phase 3 shot is a seeker
 
 # Mechanoth: a giant spider with a shield that stops everything while it's on a
@@ -556,6 +557,7 @@ class Boss(Block):
     and the win check all treat it like any other drone."""
 
     name = ""
+    weakness = 1                       # damage from each hit is multiplied by this
     attack_sets = ()                   # the attacks it picks from in each phase
 
     def __init__(self, hp, points, rect):
@@ -704,6 +706,7 @@ class EyeOfChaos(Boss):
 
 class DreadBorax(Boss):
     name = "DREAD BORAX"
+    weakness = BORAX_STUN_DAMAGE       # it can only be hurt while it's stunned
 
     def __init__(self):
         super().__init__(BORAX_HP, BORAX_POINTS,
@@ -1339,7 +1342,7 @@ class Game:
             return
         boss.flash = 1.0
         before = boss.stage
-        boss.hp -= damage
+        boss.hp -= damage * boss.weakness
         if boss.hp <= 0:
             self.clear_attacks()
             cx, cy = boss.rect.center
@@ -1981,7 +1984,7 @@ class Game:
                  tint(light, 0.85), tint(dark))
             poly([rim(side * 0.78, R - 3), rim(side * 1.02, R - 3), rim(side * 0.56, R + 17)],
                  tint(light, 0.5))
-            for angle in (1.28, 1.58):
+            for angle in (1.18, 1.42):
                 poly([rim(side * (angle - 0.12), R - 2), rim(side * (angle + 0.12), R - 2),
                       rim(side * angle, R + 8)], tint(light, 0.7), tint(dark))
         # ---- the ball, lit from the top left whichever way it's facing
