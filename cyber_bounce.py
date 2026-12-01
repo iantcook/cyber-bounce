@@ -135,21 +135,22 @@ JAM_PADDLE_W = 50
 
 # Dread Borax: a big ball that bounces around the stage and jams the paddle if
 # it hits it. Hit the weak spot on its back to stun it; only then can it be hurt.
-BORAX_HP = 15
+BORAX_HP = 13
 BORAX_POINTS = 600
 BORAX_R = 48
-BORAX_SPEED = (130, 150, 170)     # one for each phase
+BORAX_SPEED = (120, 140, 160)     # one for each phase
 BORAX_TURN = 5.0                  # how fast it turns to face where it's going
 BORAX_WEAK = math.radians(90)     # half the width of the weak spot
 BORAX_STUN_DAMAGE = 3             # each hit on it counts this many times
-BORAX_STUN = 10.0
-BORAX_JAM_TIME = 2.0              # how long hitting the paddle jams it
+BORAX_STUN = 15.0
+BORAX_JAM_TIME = 1.5              # how long hitting the paddle jams it
 BORAX_FIRE_GAP = (0, 4.0, 3.4)    # seconds between shots; it doesn't in phase 1
 BORAX_SEEKER = 0.2                # chance a phase 3 shot is a seeker
 
 # Mechanoth: a giant spider with a shield that stops everything while it's on a
 # wall. It jumps to the other wall every so often, and can be hurt on the way.
-MECH_HP = 14
+# In phase 3 every jump also starts a rain attack.
+MECH_HP = 10
 MECH_POINTS = 800
 MECH_JUMP_DAMAGE = 3              # each hit on it counts this many times
 MECH_R = 56
@@ -934,6 +935,8 @@ class Mechanoth(Boss):
                 self.start = (self.x, self.y)
                 self.end = (self.wall_x(self.side), random.uniform(240, 380))
                 sfx("D3", 0.2)
+                if self.stage == 2:    # its last phase: it brings down rain as it leaps
+                    game.boss_attack(self, "rain")
             else:
                 self.attack(game, dt)
         else:

@@ -88,7 +88,7 @@ a random direction.
 
 - **Dread Borax (sector 6)** is a big ball that bounces around the stage, and
   jams your paddle if it hits it. Hit the glowing weak spot on its back to stun
-  it for 10 seconds. It can only be hurt while it's stunned.
+  it for 15 seconds. It can only be hurt while it's stunned.
 - **Mechanoth (sector 12)** is a giant spider that jumps from wall to wall every
   10 seconds. Its shield makes it invincible on a wall, so hit it while it's
   jumping.
