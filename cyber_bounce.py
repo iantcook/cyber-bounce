@@ -491,6 +491,69 @@ class Boss(Block):
         self.attacks = []              # shuffled attacks still to come
         self.shield = 0
         self.shield_timer = 0.0
+        self.make_cracks(random.Random())
+
+    def hull(self):
+        """The outline of the hull, relative to the boss's centre."""
+        w, h = self.rect.width / 2, self.rect.height / 2
+        return [(-w, -8), (34 - w, -h), (w - 34, -h), (w, -8),
+                (w - 22, h - 6), (34, h), (-34, h), (22 - w, h - 6)]
+
+    def make_cracks(self, rng):
+        """Build this fight's cracks once, relative to the boss's centre, so
+        they move with it and never flicker.
+
+        Each crack runs in from the edge of the hull with a few forks, and
+        opens up gradually once the boss has lost "start" of its health.
+        """
+        hull = self.hull()
+        # (edge of the hull, how far along it), one side then the other
+        spots = [(4, 0.35), (6, 0.65), (1, 0.8), (3, 0.45), (7, 0.55),
+                 (5, 0.2), (1, 0.2), (5, 0.85), (2, 0.5), (0, 0.5)]
+        self.cracks = []
+
+        def inside(x, y):
+            for (x0, y0), (x1, y1) in zip(hull, hull[1:] + hull[:1]):
+                if (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0) < 0:
+                    return False
+            return math.hypot(x, y) > 31       # keep off the eye
+
+        def jagged(start, angle, length):
+            points, (x, y), step = [start], start, 0
+            while step < length:
+                stride = rng.uniform(5, 9)
+                turn = angle + rng.uniform(-0.75, 0.75)
+                x, y = x + math.cos(turn) * stride, y + math.sin(turn) * stride
+                if not inside(x, y):
+                    break
+                points.append((x, y))
+                step += stride
+            return points
+
+        for i, (edge, along) in enumerate(spots):
+            (x0, y0), (x1, y1) = hull[edge], hull[(edge + 1) % len(hull)]
+            along += rng.uniform(-0.08, 0.08)
+            start = (x0 + (x1 - x0) * along, y0 + (y1 - y0) * along)
+            # head for a point part of the way out along the same side
+            goal = (start[0] * 0.5 + rng.uniform(-8, 8), rng.uniform(-10, 10))
+            angle = math.atan2(goal[1] - start[1], goal[0] - start[0])
+            main = max((jagged(start, angle, rng.uniform(44, 62)) for _ in range(6)),
+                       key=len)
+            forks = []
+            for at in (len(main) // 3, 2 * len(main) // 3):
+                if 0 < at < len(main) - 1:
+                    (ax, ay), (bx, by) = main[at - 1], main[at]
+                    bend = math.atan2(by - ay, bx - ax) + rng.choice((-1, 1)) * rng.uniform(0.6, 1.0)
+                    forks.append((at, jagged(main[at], bend, rng.uniform(12, 22))))
+            # a chip knocked out of the edge where the crack begins
+            length = math.hypot(x1 - x0, y1 - y0)
+            ux, uy = (x1 - x0) / length, (y1 - y0) / length
+            half, deep = rng.uniform(4, 7), rng.uniform(5, 8)
+            chip = [(start[0] - ux * half + uy * 2, start[1] - uy * half - ux * 2),
+                    (start[0] + ux * half + uy * 2, start[1] + uy * half - ux * 2),
+                    (start[0] - uy * deep, start[1] + ux * deep)]
+            self.cracks.append({"start": 0.04 + 0.085 * i, "main": main,
+                                "forks": forks, "chip": chip})
 
     @property
     def stage(self):
@@ -1370,9 +1433,7 @@ class Game:
         hull = (46, 34, 74)
         if b.flash:
             hull = tuple(int(c + (255 - c) * b.flash * 0.7) for c in hull)
-        points = [(r.left, cy - 8), (r.left + 34, r.top), (r.right - 34, r.top),
-                  (r.right, cy - 8), (r.right - 22, r.bottom - 6), (cx + 34, r.bottom),
-                  (cx - 34, r.bottom), (r.left + 22, r.bottom - 6)]
+        points = [(cx + x, cy + y) for x, y in b.hull()]
         pygame.draw.polygon(screen.surface, hull, points)
         pygame.draw.polygon(screen.surface, hot, points, 3)
         # armour plates and vents
@@ -1385,12 +1446,7 @@ class Game:
             for k in range(3):
                 y = cy - 12 + k * 10
                 screen.draw.line((cx + side * 52, y), (cx + side * 72, y), shade(hot, pulse))
-        # cracks of light open up as it takes damage
-        for i in range(b.stage):
-            side = -1 if i else 1
-            jag = [(cx + side * 30, r.top + 3), (cx + side * 38, r.top + 20),
-                   (cx + side * 29, cy + 4), (cx + side * 40, r.bottom - 8)]
-            pygame.draw.lines(screen.surface, shade(YELLOW, pulse), False, jag, 2)
+        self.draw_boss_cracks(b, cx, cy, pulse)
         # eye, which follows the orb and flares before it fires
         ex = ey = 0.0
         if target:
@@ -1415,6 +1471,55 @@ class Game:
         filled = int(bar.width * max(0, b.hp) / b.max_hp)
         screen.draw.filled_rect(Rect(bar.left, bar.top, filled, bar.height), hot)
         screen.draw.rect(bar, WHITE)
+
+    def draw_boss_cracks(self, b, cx, cy, pulse):
+        """Molten fractures that spread across the hull as it loses health."""
+        surface = screen.surface
+        lost = 1 - max(0, b.hp) / b.max_hp
+        heat = (ORANGE, ORANGE, RED)[b.stage]
+        wide = 1 + 0.35 * b.stage
+        paths = []                     # (points, width at the edge of the hull)
+        for crack in b.cracks:
+            grown = clamp((lost - crack["start"]) / 0.12, 0, 1)
+            if grown <= 0:
+                continue
+            count = max(2, math.ceil(grown * len(crack["main"])))
+            main = crack["main"][:count]
+            if len(main) < 2:
+                continue
+            paths.append((main, 3.2 * wide))
+            for at, fork in crack["forks"]:
+                if at < count - 1 and len(fork) > 1:
+                    paths.append((fork, 1.8 * wide))
+            if grown >= 1:
+                pygame.draw.polygon(surface, (10, 4, 18),
+                                    [(cx + x, cy + y) for x, y in crack["chip"]])
+
+        def wedge(points, width):
+            """A strip that tapers from width at the start to a point."""
+            left, right = [], []
+            for i, (x, y) in enumerate(points):
+                x0, y0 = points[max(0, i - 1)]
+                x1, y1 = points[min(len(points) - 1, i + 1)]
+                length = math.hypot(x1 - x0, y1 - y0) or 1
+                half = width / 2 * (1 - i / (len(points) - 1))
+                nx, ny = -(y1 - y0) / length * half, (x1 - x0) / length * half
+                left.append((cx + x + nx, cy + y + ny))
+                right.append((cx + x - nx, cy + y - ny))
+            return left + right[::-1]
+
+        if b.stage:
+            for points, width in paths:
+                for x, y in points[::2]:
+                    draw_glow((cx + x, cy + y), 12,
+                              shade(heat, round(0.35 * pulse * b.stage, 1)))
+        for points, width in paths:    # the dark gap in the plating
+            pygame.draw.polygon(surface, (10, 4, 18), wedge(points, width + 4))
+        for points, width in paths:    # molten metal inside it
+            pygame.draw.polygon(surface, shade(heat, 0.55 + 0.35 * pulse), wedge(points, width))
+        for points, width in paths:    # white-hot thread down the middle
+            core = [(cx + x, cy + y) for x, y in points]
+            pygame.draw.aalines(surface, shade((255, 235, 170), 0.6 + 0.4 * pulse), False, core)
 
     def draw_lance(self):
         if not self.lance:
