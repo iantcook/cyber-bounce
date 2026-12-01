@@ -84,8 +84,7 @@ START_LIVES = 3
 
 # Beam power-up: a beam straight up from the paddle that follows it while it
 # lasts. It passes through everything and destroys every block it touches
-# except armour and drones. Orbs in play pause from when you catch it until
-# every shot has been fired and the beam has ended.
+# except armour and drones. Orbs in play pause only while the beam is firing.
 BEAM_WIDTH = 30
 BEAM_TIME = 0.5                   # how many seconds the beam lasts
 BEAM_FADE = 0.15                  # it fades out over the end of that time
@@ -720,8 +719,7 @@ class Game:
 
     @property
     def orbs_paused(self):
-        return ((self.beam_shots > 0 or self.beam_timer > 0)
-                and not any(b.attached for b in self.balls))
+        return self.beam_timer > 0 and not any(b.attached for b in self.balls)
 
     def hold_orbs(self, dt):
         """Keep perfect-bounce timing in step while the orbs are paused."""
@@ -1616,10 +1614,6 @@ class Game:
         screen.draw.text(f"BROKEN {broken:.0%}  " + "*" * stars_now,
                          topright=(WIDTH - 16, 56), fontsize=24,
                          color=YELLOW if stars_now == 3 else WHITE)
-        if self.orbs_paused and self.beam_timer <= 0 and self.state == "play":
-            screen.draw.text("ORB PAUSED  -  MOVE, THEN CLICK TO FIRE",
-                             center=(WIDTH / 2, HEIGHT - 18), fontsize=22,
-                             color=shade(RED, 0.8 + 0.2 * math.sin(self.time * 4)))
         timers = []
         if self.wide_timer > 0:
             timers.append((f"WIDE {self.wide_timer:0.0f}", GREEN))
