@@ -136,7 +136,7 @@ JAM_PADDLE_W = 50
 # Dread Borax: a big ball that bounces around the stage and jams the paddle if
 # it hits it. Hit the weak spot on its back to hurt it a little and stun it. While
 # it's stunned, it can be hurt from anywhere, and by much more.
-BORAX_HP = 13
+BORAX_HP = 12
 BORAX_POINTS = 600
 BORAX_R = 48
 BORAX_SPEED = (120, 140, 160)     # one for each phase
@@ -152,7 +152,7 @@ BORAX_SEEKER = 0.2                # chance a phase 3 shot is a seeker
 # Mechanoth: a giant spider with a shield that stops everything while it's on a
 # wall. It jumps to the other wall every so often, and can be hurt on the way.
 # In phase 3 every jump also starts a rain attack.
-MECH_HP = 10
+MECH_HP = 15
 MECH_POINTS = 800
 MECH_JUMP_DAMAGE = 3              # each hit on it counts this many times
 MECH_R = 56
