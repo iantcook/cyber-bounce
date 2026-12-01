@@ -610,6 +610,50 @@ class Boss(Block):
         """Called when the player loses their last orb in play."""
 
 
+def branching_cracks(rng, origins, inside, length):
+    """Make cracks for a boss: each grows from an origin, forking as it goes.
+
+    origins is a list of (x, y, angle). They open up one after another as the
+    boss loses health. inside(x, y) says where a crack is allowed to be.
+    """
+    def jagged(x, y, angle, reach):
+        points, gone = [(x, y)], 0.0
+        while gone < reach:
+            stride = rng.uniform(3.5, 7)
+            turn = angle + rng.uniform(-0.8, 0.8)
+            x, y = x + math.cos(turn) * stride, y + math.sin(turn) * stride
+            if not inside(x, y):
+                break
+            points.append((x, y))
+            gone += stride
+        return points
+
+    cracks = []
+    for i, (x, y, angle) in enumerate(origins):
+        main = max((jagged(x, y, angle + rng.uniform(-0.2, 0.2),
+                           length * rng.uniform(0.75, 1.15)) for _ in range(8)), key=len)
+        forks = []                     # (where it leaves the main crack, points, hole)
+        for k in range(1, 4):
+            at = k * len(main) // 4
+            if not 0 < at < len(main) - 1:
+                continue
+            (ax, ay), (bx, by) = main[at - 1], main[at]
+            bend = math.atan2(by - ay, bx - ax) + (-1) ** (k + i) * rng.uniform(0.6, 1.1)
+            fork = jagged(bx, by, bend, length * rng.uniform(0.2, 0.4))
+            hole = [(bx + math.cos(a) * rng.uniform(1.5, 4.0), by + math.sin(a) * rng.uniform(1.5, 4.0))
+                    for a in (0.3, 1.9, 3.1, 4.6)]
+            forks.append((at, fork, hole))
+        # a chip broken away where the crack begins
+        nx, ny = -math.sin(angle), math.cos(angle)
+        half, deep = rng.uniform(3, 5), rng.uniform(5, 8)
+        bx, by = x - math.cos(angle) * 2, y - math.sin(angle) * 2
+        chip = [(bx + nx * half, by + ny * half), (bx - nx * half, by - ny * half),
+                (x + math.cos(angle) * deep, y + math.sin(angle) * deep)]
+        cracks.append({"start": 0.04 + 0.78 * i / len(origins), "main": main,
+                       "forks": forks, "chip": chip})
+    return cracks
+
+
 class EyeOfChaos(Boss):
     name = "EYE OF CHAOS"
     attack_sets = BOSS_ATTACKS
@@ -715,6 +759,16 @@ class DreadBorax(Boss):
                          Rect(0, 0, BORAX_R * 2, BORAX_R * 2))
         self.color = ORANGE
         self.orb_lost()
+        # cracks spread from the hole in its back, and in from its sides
+        origins = []
+        for y in (14, -21, 33, 0, -34):      # fanning out so they don't all meet
+            origins.append((-math.sqrt(max(0, 34 ** 2 - y * y)) + 5, y, y * 0.03))
+        for angle in (1.42, -1.25, 1.1, -1.48):
+            origins.append((math.cos(angle) * BORAX_R, math.sin(angle) * BORAX_R,
+                            math.atan2(-math.sin(angle), -0.5)))
+        self.cracks = branching_cracks(
+            random.Random(), origins,
+            lambda x, y: math.hypot(x, y) < BORAX_R - 3 and (x < 14 or abs(y) > 29), 38)
 
     def orb_lost(self):
         """Back to the top of the stage, so it can't sit on the docked orb."""
@@ -841,6 +895,14 @@ class Mechanoth(Boss):
     def __init__(self):
         super().__init__(MECH_HP, MECH_POINTS, Rect(0, 0, MECH_R * 2, MECH_R * 2))
         self.color = GREEN
+        # cracks run in from the edges of its shell, around the reactor
+        origins = [(x, y, math.atan2(-y * 0.8, -30 - x if abs(x + 30) > 20 else 14))
+                   for x, y in ((-40, -36), (-14, 37), (3, -22), (-62, 23), (-18, -37),
+                                (-44, 36), (-70, -5), (4, 20), (14, -22), (18, 21))]
+        self.cracks = branching_cracks(
+            random.Random(), origins,
+            lambda x, y: (((x + 32) / 39) ** 2 + (y / 36) ** 2 < 1 or (0 < x < 30 and abs(y) < 19))
+            and math.hypot(x + 28, y) > 22, 40)
         self.side = random.choice((-1, 1))      # which wall: -1 left, 1 right
         self.jump = None               # 0 to 1 through a jump, None on a wall
         self.perch = MECH_JUMP_GAP     # seconds until the next jump
@@ -2053,11 +2115,7 @@ class Game:
         curve([rim(-first + 2 * first * k / 40, R - 1) for k in range(41)], tint(hot, 0.85), 2.5)
 
         # cracks spread from the hole as it's hurt
-        wounds = [[(-24, 10), (-14, 14), (-12, 22), (-2, 24)], [(-26, -8), (-16, -10), (-12, -19), (0, -22)],
-                  [(-22, 0), (-12, -3), (-6, 4), (6, 1)], [(-14, 32), (-6, 34), (2, 40)]]
-        for wound in wounds[:b.stage * 2]:
-            for width, color in ((4.5, tint((14, 6, 12))), (2.5, tint(hot)), (1, tint(YELLOW, pulse))):
-                curve(wound, color, width)
+        paths = self.draw_molten_cracks(b, layer, at, scale, tint, hot, (255, 235, 170), pulse)
 
         # ---- face
         brow = tint(iron, 0.8)
@@ -2103,6 +2161,7 @@ class Game:
         def place(x, y):
             return b.x + x * cos - y * sin, b.y + x * sin + y * cos
 
+        self.glow_cracks(b, paths, place, hot, pulse)
         for angle in (-0.8, 0, 0.8):
             draw_glow(place(*rim(math.pi + angle, R - 8)), 34,
                       shade(YELLOW, round((0.9 if stunned else 0.6) * pulse, 1)))
@@ -2238,20 +2297,14 @@ class Game:
             poly([(core[0] + side * 2, 0), (core[0] + side * 18, -10), (core[0] + side * 18, 10)],
                  tint(dark))
         disc(*core, 18, outline, 2)
-        # cracks across the plates as it takes damage
-        wounds = [[(-60, -24), (-50, -15), (-52, -6), (-42, -2)],
-                  [(-6, 30), (-12, 20), (-6, 14), (-14, 8)],
-                  [(-34, 36), (-38, 26), (-30, 22)], [(-12, -34), (-16, -24), (-8, -18), (-12, -8)]]
-        for wound in wounds[:b.stage * 2]:
-            for width, color in ((5, tint((10, 4, 18))), (2.5, tint(hot)), (1, tint(YELLOW, pulse))):
-                pygame.draw.lines(layer, color, False, [at(*q) for q in wound], int(width * scale))
-
         # ---- thorax and head
         poly([(-2, -17), (14, -24), (30, -17), (34, 0), (30, 17), (14, 24), (-2, 17)],
              tint(steel, 0.9), outline, 1.5)
         poly([(4, -9), (24, -12), (24, 12), (4, 9)], tint(steel, 1.25), tint(dark))
         for x in (9, 14, 19):
             line((x, -6), (x, 6), tint(hot, pulse), 1.5)
+        # cracks across its shell as it takes damage
+        paths = self.draw_molten_cracks(b, layer, at, scale, tint, hot, WHITE, pulse)
         # mandibles, which open as it gets ready to attack
         spread = 1 if warping else ready
         for up in (-1, 1):
@@ -2278,6 +2331,7 @@ class Game:
             return (cx + ahead * x, cy + y + breath * 0.5)
 
         # ---- light: the reactor, its eyes, and its mouth before an attack
+        self.glow_cracks(b, paths, place, hot, pulse)
         draw_glow(place(*core), 40, shade(hot, round(0.9 * pulse, 1)))
         for up in (-1, 1):
             draw_glow(place(50, up * 8), 22, shade(eye, 0.8))
@@ -2320,6 +2374,75 @@ class Game:
         size = ring.get_width() // 2
         screen.surface.blit(pygame.transform.smoothscale(ring, (size, size)),
                             (b.x - size / 2, b.y - size / 2))
+
+    def draw_molten_cracks(self, b, layer, at, scale, tint, hot, core, pulse):
+        """Fractures that open up and spread as a boss loses health.
+
+        at turns a point on the boss into one on the layer. Returns the paths
+        that are showing, for glow_cracks.
+        """
+        lost = 1 - max(0, b.hp) / b.max_hp
+        wide = 1 + 0.15 * b.stage
+        paths, holes, chips = [], [], []
+        for crack in b.cracks:
+            grown = clamp((lost - crack["start"]) / 0.18, 0, 1)
+            if grown <= 0:
+                continue
+            count = max(2, math.ceil(grown * len(crack["main"])))
+            main = crack["main"][:count]
+            if len(main) < 2:
+                continue
+            paths.append((main, 3.0 * wide))
+            for where, fork, hole in crack["forks"]:
+                if where < count - 1:
+                    holes.append(hole)
+                    if len(fork) > 1:
+                        paths.append((fork, 1.7 * wide))
+            if grown >= 0.5:
+                chips.append(crack["chip"])
+
+        def wedge(points, width, dx=0.0, dy=0.0):
+            """A strip that tapers from width at its start to a point."""
+            left, right = [], []
+            for i, (x, y) in enumerate(points):
+                x0, y0 = points[max(0, i - 1)]
+                x1, y1 = points[min(len(points) - 1, i + 1)]
+                length = math.hypot(x1 - x0, y1 - y0) or 1
+                half = width / 2 * (1 - 0.92 * i / (len(points) - 1))
+                nx, ny = -(y1 - y0) / length * half, (x1 - x0) / length * half
+                left.append((x + nx, y + ny))
+                right.append((x - nx, y - ny))
+            strip = [at(x, y) for x, y in left + right[::-1]]
+            return [(x + dx * scale, y + dy * scale) for x, y in strip]
+
+        dark = tint((10, 5, 14))
+        for points, width in paths:    # lit lower edge, so the gap looks cut in
+            pygame.draw.polygon(layer, tint((150, 140, 160), 0.7), wedge(points, width + 2, 0.8, 0.8))
+        for points, width in paths:    # the gap itself
+            pygame.draw.polygon(layer, dark, wedge(points, width + 2))
+        for shape in chips + holes:
+            pygame.draw.polygon(layer, dark, [at(*q) for q in shape])
+        for shape in holes:            # heat showing through each hole
+            mx = sum(x for x, y in shape) / len(shape)
+            my = sum(y for x, y in shape) / len(shape)
+            pygame.draw.polygon(layer, tint(hot, 0.5 + 0.4 * pulse),
+                                [at(mx + (x - mx) * 0.6, my + (y - my) * 0.6) for x, y in shape])
+        for fraction, color in ((1.0, tint(hot, 0.45)), (0.65, tint(hot, 0.6 + 0.4 * pulse)),
+                                (0.25, tint(core, 0.5 + 0.4 * pulse))):
+            for points, width in paths:
+                pygame.draw.polygon(layer, color, wedge(points, width * fraction))
+        return paths
+
+    def glow_cracks(self, b, paths, place, hot, pulse):
+        """Light spilling out of the cracks, with a spark running along each."""
+        strength = round((0.2 + 0.1 * b.stage) * pulse, 1)
+        main = [points for points, width in paths if width > 2.5]
+        for i, points in enumerate(main):
+            for x, y in points[::3]:
+                draw_glow(place(x, y), 12, shade(hot, strength))
+            if b.stage:
+                x, y = points[int((self.time * 0.9 + i * 0.37) % 1 * len(points))]
+                draw_glow(place(x, y), 14, shade(hot, 0.7))
 
     def draw_boss_cracks(self, b, cx, cy, pulse):
         """Molten fractures that spread across the hull as it loses health."""
