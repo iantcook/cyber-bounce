@@ -97,7 +97,7 @@ DRONE_BOLT_SPEED = 200
 DRONE_JAM_TIME = 2.0
 
 # Gravitator power-up: orbs fall upwards, so few of them reach the paddle.
-GRAVITY = 240                     # upward pull, in pixels per second squared
+GRAVITY = 700                     # upward pull, in pixels per second squared
 GRAVITY_TIME = 10.0
 
 # Eye Of Chaos: the boss of the last sector. It sweeps from side to side, speeds
