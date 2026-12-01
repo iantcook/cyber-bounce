@@ -103,7 +103,7 @@ GRAVITY_TIME = 10.0
 
 # Eye Of Chaos: the boss of the last sector. It sweeps from side to side, speeds
 # up and fires more as it loses health, and its bolts jam (shrink) the paddle.
-BOSS_HP = 30
+BOSS_HP = 40
 BOSS_POINTS = 1000
 BOSS_W, BOSS_H = 200, 76
 BOSS_TOP = 92
