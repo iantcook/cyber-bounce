@@ -62,7 +62,7 @@ Destroyed blocks sometimes drop capsules. Catch them with your paddle.
 | `OOO` | Multi-orb | Splits each orb into three. Perfect orbs stay perfect. |
 | `<>` | Wide deck | Widens your paddle for 12 seconds |
 | `^` | Phase orb | The orb passes through blocks, even armour, for 7 seconds |
-| `\|\|` | Beam | Pauses the orbs so you can line up a shot that destroys every block it touches except armour and drones |
+| `\|\|` | Beam | Fires a shot that destroys every block it touches except armour and drones. The orbs pause while it fires. |
 | `+1` | Extra life | Gives you another life |
 
 ## Stars
