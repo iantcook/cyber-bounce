@@ -72,7 +72,7 @@ POWERUP_CHANCE = 0.16
 # also more likely to drop a capsule.
 PERFECT_WINDOW = 0.05
 PERFECT_LOCKOUT = 0.35            # mashing penalty after a mistimed tap
-PERFECT_SPEED_BOOST = 1.1
+PERFECT_SPEED_BOOST = 1.05
 PERFECT_SPEED_MAX = BALL_SPEED_MAX * PERFECT_SPEED_BOOST
 PERFECT_DAMAGE = 2
 PERFECT_POWERUP_CHANCE = 0.32     # capsule chance for blocks it destroys
@@ -134,22 +134,25 @@ JAM_TIME = 4.0
 JAM_PADDLE_W = 50
 
 # Dread Borax: a big ball that bounces around the stage and jams the paddle if
-# it hits it. Hit the weak spot on its back to stun it; only then can it be hurt.
-BORAX_HP = 15
+# it hits it. Hit the weak spot on its back to hurt it a little and stun it. While
+# it's stunned, it can be hurt from anywhere, and by much more.
+BORAX_HP = 13
 BORAX_POINTS = 600
 BORAX_R = 48
-BORAX_SPEED = (130, 150, 170)     # one for each phase
+BORAX_SPEED = (120, 140, 160)     # one for each phase
 BORAX_TURN = 5.0                  # how fast it turns to face where it's going
 BORAX_WEAK = math.radians(90)     # half the width of the weak spot
+BORAX_BACK_DAMAGE = 1             # damage from the hit that stuns it
 BORAX_STUN_DAMAGE = 3             # each hit on it counts this many times
-BORAX_STUN = 10.0
-BORAX_JAM_TIME = 2.0              # how long hitting the paddle jams it
+BORAX_STUN = 15.0
+BORAX_JAM_TIME = 1.5              # how long hitting the paddle jams it
 BORAX_FIRE_GAP = (0, 4.0, 3.4)    # seconds between shots; it doesn't in phase 1
 BORAX_SEEKER = 0.2                # chance a phase 3 shot is a seeker
 
 # Mechanoth: a giant spider with a shield that stops everything while it's on a
 # wall. It jumps to the other wall every so often, and can be hurt on the way.
-MECH_HP = 14
+# In phase 3 every jump also starts a rain attack.
+MECH_HP = 10
 MECH_POINTS = 800
 MECH_JUMP_DAMAGE = 3              # each hit on it counts this many times
 MECH_R = 56
@@ -752,7 +755,6 @@ class EyeOfChaos(Boss):
 
 class DreadBorax(Boss):
     name = "DREAD BORAX"
-    weakness = BORAX_STUN_DAMAGE       # it can only be hurt while it's stunned
 
     def __init__(self):
         super().__init__(BORAX_HP, BORAX_POINTS,
@@ -870,6 +872,7 @@ class DreadBorax(Boss):
 
     def blocks_hit(self, game, damage, normal):
         if self.stun > 0:
+            self.weakness = BORAX_STUN_DAMAGE
             return False
         if normal:
             back = -(normal[0] * math.cos(self.facing) + normal[1] * math.sin(self.facing))
@@ -880,7 +883,8 @@ class DreadBorax(Boss):
                 game.burst(self.x + normal[0] * BORAX_R, self.y + normal[1] * BORAX_R,
                            YELLOW, 40, speed=320)
                 sfx("F2", 0.3)
-                return True
+                self.weakness = BORAX_BACK_DAMAGE
+                return False           # the stunning hit hurts a little too
             game.burst(self.x + normal[0] * BORAX_R, self.y + normal[1] * BORAX_R,
                        GREY, 6, speed=100)
         sfx("G2", 0.04)
@@ -934,6 +938,8 @@ class Mechanoth(Boss):
                 self.start = (self.x, self.y)
                 self.end = (self.wall_x(self.side), random.uniform(240, 380))
                 sfx("D3", 0.2)
+                if self.stage == 2:    # its last phase: it brings down rain as it leaps
+                    game.boss_attack(self, "rain")
             else:
                 self.attack(game, dt)
         else:
