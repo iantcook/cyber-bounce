@@ -81,6 +81,7 @@ PERFECT_CHIME_NOTES = ("G4", "E5")
 PERFECT_CHIME_TIME = 0.12
 PERFECT_CHIME_VOLUME = 0.3        # 0 is silent, 1 is as loud as other sounds
 START_LIVES = 3
+STUCK_TIME = 8.0                  # an orb that achieves nothing for this long is nudged
 
 # Beam power-up: a beam straight up from the paddle that follows it while it
 # lasts. It passes through everything and destroys every block it touches
@@ -150,6 +151,7 @@ BORAX_SEEKER = 0.2                # chance a phase 3 shot is a seeker
 # wall. It jumps to the other wall every so often, and can be hurt on the way.
 MECH_HP = 14
 MECH_POINTS = 800
+MECH_JUMP_DAMAGE = 3              # each hit on it counts this many times
 MECH_R = 56
 MECH_SHIELD_R = 72
 MECH_JUMP_GAP = 10.0              # seconds from one jump to the next
@@ -833,6 +835,7 @@ class DreadBorax(Boss):
 
 class Mechanoth(Boss):
     name = "MECHANOTH"
+    weakness = MECH_JUMP_DAMAGE        # it can only be hurt while it's jumping
     attack_sets = MECH_ATTACKS
 
     def __init__(self):
@@ -923,6 +926,7 @@ class Ball:
         self.charged = False           # powered up by a perfect bounce
         self.paddle_hit_time = None    # for taps that land just after a hit
         self.in_armour = False         # phasing through armour right now
+        self.idle = 0.0                # seconds since it broke or damaged anything
 
     @property
     def speed(self):
@@ -1170,6 +1174,7 @@ class Game:
             ball.y = PADDLE_Y - PADDLE_H / 2 - BALL_R
             return
 
+        ball.idle = 0.0 if self.gravity_timer > 0 else ball.idle + dt
         ball.trail.append((ball.x, ball.y))
         ball.trail = ball.trail[-10:]
 
@@ -1202,6 +1207,7 @@ class Game:
                 self.lose_orb()
 
     def collide_walls(self, ball):
+        before = (ball.vx, ball.vy)
         if ball.x - BALL_R < 0:
             ball.x = BALL_R
             ball.vx = abs(ball.vx)
@@ -1216,12 +1222,24 @@ class Game:
             if self.gravity_timer > 0:
                 ball.vy = max(ball.vy, 120.0)   # don't just slide along the top
             sfx("E3", 0.03)
+        if (ball.vx, ball.vy) != before:
+            self.unstick(ball)
         if self.gravity_timer > 0:
             return                     # it has to slow down to turn back upwards
         # avoid boring near-horizontal loops
         if abs(ball.vy) < ball.speed * 0.2:
             ball.vy = math.copysign(ball.speed * 0.2, ball.vy or -1)
             ball.set_speed(math.hypot(ball.vx, ball.vy))
+
+    def unstick(self, ball):
+        """Turn an orb a little as it bounces, if it might be looping forever
+        between walls and armour."""
+        if ball.idle < STUCK_TIME:
+            return
+        turn = random.choice((-1, 1)) * random.uniform(0.15, 0.4)
+        cos_a, sin_a = math.cos(turn), math.sin(turn)
+        ball.vx, ball.vy = ball.vx * cos_a - ball.vy * sin_a, ball.vx * sin_a + ball.vy * cos_a
+        ball.idle -= 1.0               # and again in a second, if that didn't help
 
     def collide_paddle(self, ball):
         if ball.vy <= 0:
@@ -1243,6 +1261,7 @@ class Game:
             ball.vy = -speed * math.cos(angle)
             ball.y = pr.top - BALL_R
             self.combo = 0
+            ball.idle = 0.0
             self.burst(ball.x, pr.top, CYAN, 8, speed=120)
             sfx("C4", 0.05)
             if (self.tap_time is not None
@@ -1303,6 +1322,10 @@ class Game:
                 ball.x += nx * push
                 ball.y += ny * push
                 normal = (nx, ny)
+                if not block.breakable or block.kind == "B":
+                    self.unstick(ball)
+            if block.breakable and block.kind != "B":
+                ball.idle = 0.0
 
             if ball.charged:
                 self.hit_block(block, PERFECT_DAMAGE, PERFECT_POWERUP_CHANCE, normal)
