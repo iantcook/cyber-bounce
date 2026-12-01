@@ -96,8 +96,12 @@ DRONE_CHARGE = 0.7                # the drone's eye flares this long beforehand
 DRONE_BOLT_SPEED = 200
 DRONE_JAM_TIME = 2.0
 
-# Boss: the last sector. It sweeps from side to side, speeds up and fires more
-# as it loses health, and its bolts jam (shrink) the paddle for a while.
+# Gravitator power-up: orbs fall upwards, so few of them reach the paddle.
+GRAVITY = 240                     # upward pull, in pixels per second squared
+GRAVITY_TIME = 10.0
+
+# Eye Of Chaos: the boss of the last sector. It sweeps from side to side, speeds
+# up and fires more as it loses health, and its bolts jam (shrink) the paddle.
 BOSS_HP = 30
 BOSS_POINTS = 1000
 BOSS_W, BOSS_H = 200, 76
@@ -108,25 +112,51 @@ BOSS_HIT_GAP = 0.1                # shortest time between two hits
 BOSS_PHASES = ((0.45, 3.0, 1), (0.6, 2.4, 2), (0.8, 2.0, 3))
 # attacks it picks from in each phase (it uses each once before repeating)
 #   volley  bolts aimed at the paddle      seeker  homing orb you can shoot down
-#   rain    falling bolts with a safe gap  lance   marked column that erupts
+#   rain    falling bolts with a safe gap  warp    beam that teleports orbs
 #   shield  soaks up the next few hits
 BOSS_ATTACKS = (("volley", "volley", "seeker"),
-                ("volley", "seeker", "rain", "lance"),
-                ("volley", "seeker", "rain", "lance", "shield"))
+                ("volley", "seeker", "rain", "warp"),
+                ("volley", "seeker", "rain", "warp", "shield"))
 BOLT_SPEED = 250
 RAIN_SPEED = 220
 RAIN_COLUMNS = 8                  # two neighbouring columns are left safe
 SEEKER_SPEED = 150
 SEEKER_R = 12
 SEEKER_POINTS = 50
-LANCE_W = 70
-LANCE_WARN = 1.1                  # seconds of warning before it fires
-LANCE_FIRE = 0.5
+WARP_W = 70                       # warp beams also jam the paddle
+WARP_WARN = 1.1                   # seconds of warning before it fires
+WARP_FIRE = 0.5
 SHIELD_HITS = 2
 SHIELD_TIME = 5.0
 JAM_GUARD = 2.0                   # can't be jammed again for this long after
 JAM_TIME = 4.0
 JAM_PADDLE_W = 50
+
+# Dread Borax: a big ball that bounces around the stage and jams the paddle if
+# it hits it. Hit the weak spot on its back to stun it; only then can it be hurt.
+BORAX_HP = 18
+BORAX_POINTS = 600
+BORAX_R = 48
+BORAX_SPEED = (190, 220, 250)     # one for each phase
+BORAX_TURN = 5.0                  # how fast it turns to face where it's going
+BORAX_WEAK = math.radians(80)     # half the width of the weak spot
+BORAX_STUN = 10.0
+BORAX_FIRE_GAP = (0, 2.6, 2.0)    # seconds between shots; it doesn't in phase 1
+BORAX_SEEKER = 0.3                # chance a phase 3 shot is a seeker
+
+# Mechanoth: a giant spider with a shield that stops everything while it's on a
+# wall. It jumps to the other wall every so often, and can be hurt on the way.
+MECH_HP = 14
+MECH_POINTS = 800
+MECH_R = 56
+MECH_SHIELD_R = 72
+MECH_JUMP_GAP = 10.0              # seconds from one jump to the next
+MECH_CROUCH = 1.0                 # it crouches this long before jumping
+MECH_JUMP = 3.2                   # how long a jump lasts
+MECH_FIRE_GAP = (2.4, 2.1, 1.8)   # seconds between attacks, for each phase
+MECH_ATTACKS = (("bolt",),
+                ("bolt", "bolt", "seeker"),
+                ("bolt", "bolt", "seeker", "warp"))
 
 # Stars for clearing a sector, by the share of breakable blocks destroyed
 # (armour doesn't count). Below the lowest threshold you still get 1 star.
@@ -188,7 +218,31 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 5 // CROSSFIRE",
+        "name": "SECTOR 5 // COMMAND CENTER",
+        "map": [
+            "x..DssssD..x",
+            "x.sggccggs.x",
+            "..sgDggDgs..",
+            "..sggssggs..",
+            "...ssxxss...",
+            "gg........gg",
+        ],
+    },
+    {
+        "name": "SECTOR 6 // DREAD BORAX",
+        "boss": "borax",
+        "map": [
+            "gg.s....s.gg",
+            "g..x....x..g",
+            "............",
+            ".sg......gs.",
+            "xc........cx",
+            "............",
+            "x..gg..gg..x",
+        ],
+    },
+    {
+        "name": "SECTOR 7 // CROSSFIRE",
         "map": [
             "D....cc....D",
             ".ss.gggg.ss.",
@@ -199,7 +253,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 6 // O.S. CORE",
+        "name": "SECTOR 8 // O.S. CORE",
         "map": [
             ".Dc......cD.",
             "ggxxssssxxgg",
@@ -210,7 +264,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 7 // REACTOR",
+        "name": "SECTOR 9 // REACTOR",
         "map": [
             "............",
             ".x..xxxx..x.",
@@ -221,7 +275,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 8 // MINEFIELD",
+        "name": "SECTOR 10 // MINEFIELD",
         "map": [
             "g.cDg..gDc.g",
             ".s.s.ss.s.s.",
@@ -232,7 +286,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 9 // ARMADA",
+        "name": "SECTOR 11 // ARMADA",
         "map": [
             "x.D.D..D.D.x",
             "ssggggggggss",
@@ -245,7 +299,21 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 10 // THE HIVE",
+        "name": "SECTOR 12 // MECHANOTH",
+        "boss": "mechanoth",
+        "map": [
+            "..xgssssgx..",
+            "...sgccgs...",
+            "...xggggx...",
+            "............",
+            "............",
+            "............",
+            "............",
+            "...ggxxgg...",
+        ],
+    },
+    {
+        "name": "SECTOR 13 // THE HIVE",
         "map": [
             "D.D.D..D.D.D",
             "cgcgcgcgcgcg",
@@ -255,7 +323,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 11 // GEMINI",
+        "name": "SECTOR 14 // GEMINI",
         "map": [
             "..ss....ss..",
             ".sggs..sggs.",
@@ -266,7 +334,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 12 // BULWARK",
+        "name": "SECTOR 15 // BULWARK",
         "map": [
             "..gDggggDg..",
             ".xx..cc..xx.",
@@ -277,7 +345,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 13 // DRONE FACTORY",
+        "name": "SECTOR 16 // DRONE FACTORY",
         "map": [
             ".D.D.D.D.D..",
             "xxssssssxx..",
@@ -288,7 +356,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 14 // MOTHERSHIP",
+        "name": "SECTOR 17 // MOTHERSHIP",
         "map": [
             "....xDDx....",
             "...xscsscx..",
@@ -299,8 +367,8 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 15 // OVERSEER",
-        "boss": True,
+        "name": "SECTOR 18 // EYE OF CHAOS",
+        "boss": "eye",
         "map": [
             "............",
             "............",
@@ -308,8 +376,8 @@ LEVELS = [
             "gs.gc..cg.sg",
             "x..gg..gg..x",
             "..gs.gg.sg..",
-            "gg..c..c..gg",
-            ".sg..gg..gs.",
+            "gg.xc..cx.gg",
+            "xsg..gg..gsx",
         ],
     },
 ]
@@ -320,6 +388,7 @@ POWERUPS = {
     "pierce": {"label": "^", "color": ORANGE},
     "life": {"label": "+1", "color": PINK},
     "beam": {"label": "||", "color": RED},
+    "gravity": {"label": "G", "color": PURPLE},
 }
 
 
@@ -485,21 +554,70 @@ class Boss(Block):
     """A big moving drone. It lives in the block list, so the orb, explosions
     and the win check all treat it like any other drone."""
 
-    def __init__(self):
+    name = ""
+    attack_sets = ()                   # the attacks it picks from in each phase
+
+    def __init__(self, hp, points, rect):
         self.kind = "B"
-        self.hp = self.max_hp = BOSS_HP
-        self.points = BOSS_POINTS
+        self.hp = self.max_hp = hp
+        self.points = points
         self.color = PINK
-        self.rect = Rect(int(WIDTH / 2 - BOSS_W / 2), BOSS_TOP, BOSS_W, BOSS_H)
+        self.rect = rect
         self.flash = 0.0
-        self.phase = 0.0               # position in its side-to-side sway
         self.next_hit = 0.0
-        self.fire_timer = BOSS_PHASES[0][1]
+        self.fire_timer = self.fire_gap()
         self.attacks = []              # shuffled attacks still to come
         self.shield = 0
-        self.shield_timer = 0.0
         self.charge = 0.0              # only used by ordinary drones
+
+    @property
+    def stage(self):
+        """0, 1 or 2: which third of its health it is in."""
+        lost = 1 - max(0, self.hp) / self.max_hp
+        return min(2, int(lost * 3 + 1e-9))
+
+    @property
+    def radius(self):
+        """How far from its centre orbs bounce off, or None to use its rect."""
+        return None
+
+    def fire_gap(self):
+        raise NotImplementedError
+
+    def next_attack(self):
+        if not self.attacks:
+            self.attacks = list(self.attack_sets[self.stage])
+            random.shuffle(self.attacks)
+        return self.attacks.pop()
+
+    def update(self, game, dt):
+        """Move and attack."""
+        raise NotImplementedError
+
+    def blocks_hit(self, game, damage, normal):
+        """Deal with a hit that does no damage. Returns True if it was one.
+
+        normal points from the boss to the orb; it's None for an explosion.
+        """
+        return False
+
+    def orb_lost(self):
+        """Called when the player loses their last orb in play."""
+
+
+class EyeOfChaos(Boss):
+    name = "EYE OF CHAOS"
+    attack_sets = BOSS_ATTACKS
+
+    def __init__(self):
+        super().__init__(BOSS_HP, BOSS_POINTS,
+                         Rect(int(WIDTH / 2 - BOSS_W / 2), BOSS_TOP, BOSS_W, BOSS_H))
+        self.phase = 0.0               # position in its side-to-side sway
+        self.shield_timer = 0.0
         self.make_cracks(random.Random())
+
+    def fire_gap(self):
+        return BOSS_PHASES[self.stage][1]
 
     def hull(self):
         """The outline of the hull, relative to the boss's centre."""
@@ -563,24 +681,233 @@ class Boss(Block):
             self.cracks.append({"start": 0.04 + 0.085 * i, "main": main,
                                 "forks": forks, "chip": chip})
 
-    @property
-    def stage(self):
-        """0, 1 or 2: which third of its health it is in."""
-        lost = 1 - max(0, self.hp) / self.max_hp
-        return min(len(BOSS_PHASES) - 1, int(lost * len(BOSS_PHASES) + 1e-9))
-
-    def next_attack(self):
-        if not self.attacks:
-            self.attacks = list(BOSS_ATTACKS[self.stage])
-            random.shuffle(self.attacks)
-        return self.attacks.pop()
-
-    def move(self, dt):
+    def update(self, game, dt):
         self.shield_timer = max(0.0, self.shield_timer - dt)
         if self.shield_timer <= 0:
             self.shield = 0
         self.phase += BOSS_PHASES[self.stage][0] * dt
         self.rect.centerx = int(WIDTH / 2 + math.sin(self.phase) * BOSS_SWAY)
+        self.fire_timer -= dt
+        if self.fire_timer <= 0:
+            self.fire_timer = self.fire_gap()
+            game.boss_attack(self, self.next_attack())
+
+    def blocks_hit(self, game, damage, normal):
+        if self.shield <= 0:
+            return False
+        self.shield = max(0, self.shield - damage)
+        sfx("A3", 0.06)
+        game.burst(*self.rect.center, CYAN, 12 if self.shield else 40, speed=320)
+        return True
+
+
+class DreadBorax(Boss):
+    name = "DREAD BORAX"
+
+    def __init__(self):
+        super().__init__(BORAX_HP, BORAX_POINTS,
+                         Rect(0, 0, BORAX_R * 2, BORAX_R * 2))
+        self.color = ORANGE
+        self.orb_lost()
+
+    def orb_lost(self):
+        """Back to the top of the stage, so it can't sit on the docked orb."""
+        self.x, self.y = WIDTH / 2, 190.0
+        self.direction = random.choice((-1, 1)) * random.uniform(0.5, 1.0) + math.pi / 2
+        self.facing = self.direction   # it turns smoothly, so this lags behind
+        self.stun = 0.0
+        self.rect.center = (int(self.x), int(self.y))
+
+    @property
+    def radius(self):
+        return BORAX_R
+
+    def fire_gap(self):
+        return BORAX_FIRE_GAP[self.stage]
+
+    def update(self, game, dt):
+        if self.stun > 0:
+            self.stun = max(0.0, self.stun - dt)
+            return
+        turn = (self.direction - self.facing + math.pi) % math.tau - math.pi
+        self.facing += clamp(turn, -BORAX_TURN * dt, BORAX_TURN * dt)
+        distance = BORAX_SPEED[self.stage] * dt
+        steps = max(1, math.ceil(distance / 4))
+        for _ in range(steps):
+            self.x += math.cos(self.direction) * distance / steps
+            self.y += math.sin(self.direction) * distance / steps
+            self.bounce(game)
+        self.rect.center = (int(self.x), int(self.y))
+        self.fire(game, dt)
+
+    def bounce(self, game):
+        """Bounce off the edges of the stage, the paddle and the blocks."""
+        if self.x < BORAX_R:
+            self.x = BORAX_R
+            self.deflect(1, 0)
+        elif self.x > WIDTH - BORAX_R:
+            self.x = WIDTH - BORAX_R
+            self.deflect(-1, 0)
+        if self.y < 50 + BORAX_R:
+            self.y = 50 + BORAX_R
+            self.deflect(0, 1)
+        elif self.y > HEIGHT - BORAX_R:
+            self.y = HEIGHT - BORAX_R
+            self.deflect(0, -1)
+        if self.bounce_off(game.paddle_rect):
+            game.jam_paddle(clamp(self.x, game.paddle_rect.left, game.paddle_rect.right),
+                            PADDLE_Y)
+        for block in game.blocks:
+            if block is not self:
+                self.bounce_off(block.rect)
+        # a block or the paddle mustn't push it out of the stage
+        self.x = clamp(self.x, BORAX_R, WIDTH - BORAX_R)
+        self.y = clamp(self.y, 50 + BORAX_R, HEIGHT - BORAX_R)
+
+    def bounce_off(self, r):
+        dx = self.x - clamp(self.x, r.left, r.right)
+        dy = self.y - clamp(self.y, r.top, r.bottom)
+        dist = math.hypot(dx, dy)
+        if dist >= BORAX_R:
+            return False
+        if dist == 0:                  # its centre is inside: leave by the shortest way
+            depth, dx, dy = min((self.x - r.left, -1, 0), (r.right - self.x, 1, 0),
+                                (self.y - r.top, 0, -1), (r.bottom - self.y, 0, 1))
+            push = BORAX_R + depth
+        else:
+            dx, dy, push = dx / dist, dy / dist, BORAX_R - dist
+        self.x += dx * push
+        self.y += dy * push
+        self.deflect(dx, dy)
+        return True
+
+    def deflect(self, nx, ny):
+        vx, vy = math.cos(self.direction), math.sin(self.direction)
+        dot = vx * nx + vy * ny
+        if dot >= 0:
+            return
+        vx, vy = vx - 2 * dot * nx, vy - 2 * dot * ny
+        # a little scatter, and never quite level or upright, so it can't loop
+        angle = math.atan2(vy, vx) + random.uniform(-0.12, 0.12)
+        vx, vy = math.cos(angle), math.sin(angle)
+        if abs(vx) < 0.25:
+            vx = math.copysign(0.25, vx)
+        if abs(vy) < 0.25:
+            vy = math.copysign(0.25, vy)
+        self.direction = math.atan2(vy, vx)
+
+    def fire(self, game, dt):
+        if not self.fire_gap():
+            return
+        self.fire_timer -= dt
+        if self.fire_timer > 0 or self.y > PADDLE_Y - 220:
+            return                     # too close to the paddle would be unfair
+        self.fire_timer = self.fire_gap()
+        if self.stage == 2 and random.random() < BORAX_SEEKER:
+            game.boss_attack(self, "seeker")
+        else:
+            game.fire_bolts(self, 1)
+
+    def blocks_hit(self, game, damage, normal):
+        if self.stun > 0:
+            return False
+        if normal:
+            back = -(normal[0] * math.cos(self.facing) + normal[1] * math.sin(self.facing))
+            if back >= math.cos(BORAX_WEAK):
+                self.stun = BORAX_STUN
+                game.shake = max(game.shake, 10)
+                game.floaters.append([self.x, self.y - BORAX_R - 12, "STUNNED!", 1.5, YELLOW])
+                game.burst(self.x + normal[0] * BORAX_R, self.y + normal[1] * BORAX_R,
+                           YELLOW, 40, speed=320)
+                sfx("F2", 0.3)
+                return True
+            game.burst(self.x + normal[0] * BORAX_R, self.y + normal[1] * BORAX_R,
+                       GREY, 6, speed=100)
+        sfx("G2", 0.04)
+        return True
+
+
+class Mechanoth(Boss):
+    name = "MECHANOTH"
+    attack_sets = MECH_ATTACKS
+
+    def __init__(self):
+        super().__init__(MECH_HP, MECH_POINTS, Rect(0, 0, MECH_R * 2, MECH_R * 2))
+        self.color = GREEN
+        self.side = random.choice((-1, 1))      # which wall: -1 left, 1 right
+        self.jump = None               # 0 to 1 through a jump, None on a wall
+        self.perch = MECH_JUMP_GAP     # seconds until the next jump
+        self.start = self.end = (self.wall_x(self.side), 240.0)
+        self.x, self.y = self.start
+        self.rect.center = (int(self.x), int(self.y))
+
+    @staticmethod
+    def wall_x(side):
+        return float(MECH_R + 8 if side < 0 else WIDTH - MECH_R - 8)
+
+    @property
+    def shielded(self):
+        return self.jump is None
+
+    @property
+    def radius(self):
+        return MECH_SHIELD_R if self.shielded else MECH_R
+
+    def fire_gap(self):
+        return MECH_FIRE_GAP[self.stage]
+
+    def update(self, game, dt):
+        if self.jump is None:
+            self.perch -= dt
+            if self.perch <= 0:
+                self.side = -self.side
+                self.jump = 0.0
+                self.start = (self.x, self.y)
+                self.end = (self.wall_x(self.side), random.uniform(240, 380))
+                sfx("D3", 0.2)
+            else:
+                self.attack(game, dt)
+        else:
+            self.jump += dt / MECH_JUMP
+            if self.jump >= 1:
+                self.jump = None
+                self.perch = MECH_JUMP_GAP - MECH_JUMP
+                self.fire_timer = self.fire_gap()
+                self.x, self.y = self.end
+                game.shake = max(game.shake, 6)
+                sfx("C3", 0.15)
+            else:
+                self.x, self.y = self.path(self.jump)
+        self.rect.center = (int(self.x), int(self.y))
+
+    def path(self, t):
+        """Where it is when it's this far through its jump."""
+        return (self.start[0] + (self.end[0] - self.start[0]) * t,
+                self.start[1] + (self.end[1] - self.start[1]) * t - math.sin(math.pi * t) * 50)
+
+    def attack(self, game, dt):
+        self.fire_timer -= dt
+        if self.fire_timer > 0 or self.perch < MECH_CROUCH:
+            return
+        self.fire_timer = self.fire_gap()
+        attack = self.next_attack()
+        if attack == "bolt":
+            game.fire_bolts(self, 1)
+        elif attack == "warp" and self.perch < WARP_WARN + WARP_FIRE:
+            game.fire_bolts(self, 1)   # it would jump before the beam was done
+        else:
+            game.boss_attack(self, attack)
+
+    def blocks_hit(self, game, damage, normal):
+        if not self.shielded:
+            return False
+        sfx("A3", 0.06)
+        nx, ny = normal or (0, 0)
+        game.burst(self.x + nx * MECH_SHIELD_R, self.y + ny * MECH_SHIELD_R, CYAN, 8, speed=160)
+        return True
+
+
+BOSSES = {"eye": EyeOfChaos, "borax": DreadBorax, "mechanoth": Mechanoth}
 
 
 class Ball:
@@ -641,7 +968,7 @@ class Game:
                 if char in BLOCK_TYPES:
                     self.blocks.append(Block(char, col, row))
         if level.get("boss"):
-            self.blocks.append(Boss())
+            self.blocks.append(BOSSES[level["boss"]]())
         self.clear_attacks()
         self.drone_timer = self.drone_gap()
         self.breakable_total = sum(1 for b in self.blocks if b.breakable)
@@ -649,6 +976,7 @@ class Game:
         self.paddle_w = PADDLE_W
         self.wide_timer = 0.0
         self.pierce_timer = 0.0
+        self.gravity_timer = 0.0
         self.beam_shots = 0
         self.beam_timer = 0.0
         self.beam_x = 0.0
@@ -818,6 +1146,19 @@ class Game:
             target = PADDLE_W
         self.paddle_w += (target - self.paddle_w) * min(1, dt * 10)
         self.pierce_timer = max(0.0, self.pierce_timer - power_dt)
+        if self.gravity_timer > 0:
+            self.gravity_timer = max(0.0, self.gravity_timer - power_dt)
+            if self.gravity_timer == 0:
+                self.end_gravity()
+
+    def end_gravity(self):
+        """Falling changes an orb's speed, so put it back in the usual range."""
+        for ball in self.balls:
+            if not ball.attached:
+                top = PERFECT_SPEED_MAX if ball.charged else BALL_SPEED_MAX
+                if ball.speed == 0:
+                    ball.vy = -BALL_SPEED
+                ball.set_speed(clamp(ball.speed, BALL_SPEED, top))
 
     def update_ball(self, ball, dt):
         if ball.attached:
@@ -832,6 +1173,11 @@ class Game:
                 and self.time - ball.paddle_hit_time > PERFECT_WINDOW):
             ball.paddle_hit_time = None   # window missed: streak broken
             self.perfect_streak = 0
+
+        if self.gravity_timer > 0:
+            ball.vy -= GRAVITY * dt
+            if ball.speed > PERFECT_SPEED_MAX:
+                ball.set_speed(PERFECT_SPEED_MAX)
 
         distance = ball.speed * dt
         steps = max(1, int(math.ceil(distance / 4)))
@@ -863,7 +1209,11 @@ class Game:
         if ball.y - BALL_R < 50:
             ball.y = 50 + BALL_R
             ball.vy = abs(ball.vy)
+            if self.gravity_timer > 0:
+                ball.vy = max(ball.vy, 120.0)   # don't just slide along the top
             sfx("E3", 0.03)
+        if self.gravity_timer > 0:
+            return                     # it has to slow down to turn back upwards
         # avoid boring near-horizontal loops
         if abs(ball.vy) < ball.speed * 0.2:
             ball.vy = math.copysign(ball.speed * 0.2, ball.vy or -1)
@@ -883,6 +1233,8 @@ class Game:
                 ball.charged = False
                 speed /= PERFECT_SPEED_BOOST
             speed = min(BALL_SPEED_MAX, speed * 1.02)
+            if self.gravity_timer > 0:
+                speed = max(speed, BALL_SPEED)
             ball.vx = speed * math.sin(angle)
             ball.vy = -speed * math.cos(angle)
             ball.y = pr.top - BALL_R
@@ -908,12 +1260,18 @@ class Game:
             if bounced and block.breakable:
                 continue               # only looking for armour now
             r = block.rect
-            nearest_x = clamp(ball.x, r.left, r.right)
-            nearest_y = clamp(ball.y, r.top, r.bottom)
+            reach = BALL_R
+            if block.kind == "B" and block.radius:      # a round boss
+                nearest_x, nearest_y = block.x, block.y
+                reach += block.radius
+            else:
+                nearest_x = clamp(ball.x, r.left, r.right)
+                nearest_y = clamp(ball.y, r.top, r.bottom)
             dx, dy = ball.x - nearest_x, ball.y - nearest_y
             dist_sq = dx * dx + dy * dy
-            if dist_sq > BALL_R * BALL_R:
+            if dist_sq > reach * reach:
                 continue
+            normal = None
 
             if not block.breakable and through_armour:
                 touching_armour = True
@@ -925,7 +1283,7 @@ class Game:
                 if dist_sq > 0:
                     dist = math.sqrt(dist_sq)
                     nx, ny = dx / dist, dy / dist
-                    push = BALL_R - dist
+                    push = reach - dist
                 else:
                     # centre inside the block: push out along the shallow axis
                     overlaps = [
@@ -940,11 +1298,12 @@ class Game:
                     ball.vy -= 2 * dot * ny
                 ball.x += nx * push
                 ball.y += ny * push
+                normal = (nx, ny)
 
             if ball.charged:
-                self.hit_block(block, PERFECT_DAMAGE, PERFECT_POWERUP_CHANCE)
+                self.hit_block(block, PERFECT_DAMAGE, PERFECT_POWERUP_CHANCE, normal)
             else:
-                self.hit_block(block)
+                self.hit_block(block, normal=normal)
             if solid:
                 # one bounce per sub-step keeps reflections stable
                 if not through_armour:
@@ -953,16 +1312,16 @@ class Game:
         ball.in_armour = touching_armour
 
     # ----------------------------------------------------------- damage ---
-    def hit_block(self, block, damage=1, drop_chance=None):
+    def hit_block(self, block, damage=1, drop_chance=None, normal=None):
         if block not in self.blocks:
+            return
+        if block.kind == "B":
+            self.hit_boss(block, damage, normal)
             return
         block.flash = 1.0
         if not block.breakable:
             sfx("G2", 0.04)
             self.burst(block.rect.centerx, block.rect.centery, GREY, 4, speed=80)
-            return
-        if block.kind == "B":
-            self.hit_boss(block, damage)
             return
         block.hp -= damage
         if block.hp > 0:
@@ -971,15 +1330,13 @@ class Game:
             return
         self.destroy_block(block, drop_chance)
 
-    def hit_boss(self, boss, damage):
+    def hit_boss(self, boss, damage, normal=None):
         if self.time < boss.next_hit:
             return
         boss.next_hit = self.time + BOSS_HIT_GAP
-        if boss.shield > 0:
-            boss.shield = max(0, boss.shield - damage)
-            sfx("A3", 0.06)
-            self.burst(*boss.rect.center, CYAN, 12 if boss.shield else 40, speed=320)
+        if boss.blocks_hit(self, damage, normal):
             return
+        boss.flash = 1.0
         before = boss.stage
         boss.hp -= damage
         if boss.hp <= 0:
@@ -998,13 +1355,13 @@ class Game:
         self.burst(boss.rect.centerx, boss.rect.bottom, PINK, 8)
         if boss.stage != before:
             # each phase change shakes a capsule loose, to help with the next one
-            boss.fire_timer = BOSS_PHASES[boss.stage][1]
+            boss.fire_timer = boss.fire_gap()
             boss.attacks = []          # start using the new phase's attacks
             self.shake = max(self.shake, 12)
             sfx("F2", 0.3)
             self.burst(*boss.rect.center, YELLOW, 40, speed=360)
             self.floaters.append([boss.rect.centerx, boss.rect.bottom + 24,
-                                  "OVERSEER ENRAGED", 1.5, YELLOW])
+                                  f"{boss.name} ENRAGED", 1.5, YELLOW])
             self.capsules.append(Capsule(boss.rect.centerx, boss.rect.bottom,
                                          random.choice(("multi", "wide", "pierce"))))
 
@@ -1013,7 +1370,7 @@ class Game:
         self.bolts = []
         for block in self.blocks:
             block.charge = 0.0         # nobody is left partway through a shot
-        self.lance = None
+        self.warp = None
         self.jam_timer = 0.0
         self.jam_guard = 0.0
 
@@ -1063,13 +1420,9 @@ class Game:
             return
         boss = self.boss
         if boss and not any(b.attached for b in self.balls):
-            boss.move(dt)
-            boss.fire_timer -= dt
-            if boss.fire_timer <= 0:
-                boss.fire_timer = BOSS_PHASES[boss.stage][1]
-                self.boss_attack(boss, boss.next_attack())
+            boss.update(self, dt)
         self.update_drones(dt)
-        self.update_lance(dt)
+        self.update_warp(dt)
         self.update_bolts(dt)
 
     def boss_attack(self, boss, attack):
@@ -1087,34 +1440,72 @@ class Game:
                 if col not in (gap, gap + 1):
                     self.bolts.append({"kind": "bolt", "x": (col + 0.5) * width, "y": 54,
                                        "vx": 0.0, "vy": RAIN_SPEED})
-        elif attack == "lance":
-            self.lance = {"x": clamp(self.paddle_x, LANCE_W / 2, WIDTH - LANCE_W / 2),
-                          "time": 0.0}
+        elif attack == "warp":
+            if isinstance(boss, Mechanoth):     # sideways, across the stage
+                area = Rect(0, int(boss.y - WARP_W / 2), WIDTH, WARP_W)
+            else:                               # straight down onto the paddle
+                left = clamp(self.paddle_x - WARP_W / 2, 0, WIDTH - WARP_W)
+                area = Rect(int(left), 50, WARP_W, HEIGHT - 50)
+            self.warp = {"area": area, "time": 0.0, "moved": []}
         elif attack == "shield":
             boss.shield = SHIELD_HITS
             boss.shield_timer = SHIELD_TIME
-        self.floaters.append([x, y + 24, attack.upper(), 1.2, ORANGE])
+        self.floaters.append([x, y + 24, "WARP BEAM" if attack == "warp" else attack.upper(),
+                              1.2, ORANGE])
         sfx("B3", 0.1)
 
-    def lance_rect(self):
-        return Rect(int(self.lance["x"] - LANCE_W / 2), 50, LANCE_W, HEIGHT - 50)
-
-    def update_lance(self, dt):
-        if not self.lance:
+    def update_warp(self, dt):
+        if not self.warp:
             return
-        before = self.lance["time"]
-        self.lance["time"] += dt
-        now = self.lance["time"]
-        if now >= LANCE_WARN + LANCE_FIRE:
-            self.lance = None
+        before = self.warp["time"]
+        self.warp["time"] += dt
+        now = self.warp["time"]
+        if now >= WARP_WARN + WARP_FIRE:
+            self.warp = None
             return
-        if now >= LANCE_WARN:
-            if before < LANCE_WARN:
+        if now >= WARP_WARN:
+            area = self.warp["area"]
+            if before < WARP_WARN:
                 self.shake = max(self.shake, 8)
                 sfx("F2", 0.4)
-            if self.lance_rect().colliderect(self.paddle_rect):
-                self.jam_paddle(clamp(self.lance["x"], self.paddle_rect.left,
+            if area.colliderect(self.paddle_rect):
+                self.jam_paddle(clamp(area.centerx, self.paddle_rect.left,
                                       self.paddle_rect.right), PADDLE_Y)
+            for ball in self.balls:
+                if (not ball.attached and ball not in self.warp["moved"]
+                        and area.inflate(BALL_R, BALL_R).collidepoint(ball.x, ball.y)):
+                    self.warp["moved"].append(ball)     # only once per beam
+                    self.warp_orb(ball)
+
+    def warp_orb(self, ball):
+        """Send an orb somewhere random and clear, in a random direction."""
+        def clear(x, y):
+            if self.warp and self.warp["area"].inflate(40, 40).collidepoint(x, y):
+                return False
+            for block in self.blocks:
+                if block.kind == "B" and block.radius:
+                    if math.hypot(x - block.x, y - block.y) < block.radius + 30:
+                        return False
+                elif block.rect.inflate(30, 30).collidepoint(x, y):
+                    return False
+            return True
+
+        for _ in range(60):
+            x, y = random.uniform(40, WIDTH - 40), random.uniform(90, 500)
+            if clear(x, y):
+                break
+        else:
+            x, y = WIDTH / 2, 500.0    # the stage is packed: just above the paddle
+        for spot in ((ball.x, ball.y), (x, y)):
+            self.burst(*spot, PURPLE, 24, speed=260)
+            self.particles.append({"ring": True, "x": spot[0], "y": spot[1], "r": 6,
+                                   "life": 0.35, "max": 0.35, "color": PURPLE})
+        speed, angle = ball.speed, random.uniform(0, math.tau)
+        ball.x, ball.y = x, y
+        ball.vx, ball.vy = math.cos(angle) * speed, math.sin(angle) * speed
+        ball.trail = []
+        ball.in_armour = False
+        sfx("A4", 0.1)
 
     def update_bolts(self, dt):
         paddle = self.paddle_rect.inflate(8, 8)
@@ -1136,7 +1527,7 @@ class Game:
                 self.bolts.remove(bolt)
                 self.jam_paddle(bolt["x"], bolt["y"],
                                 DRONE_JAM_TIME if bolt["kind"] == "drone" else JAM_TIME)
-            elif bolt["y"] > HEIGHT + 20 or not -20 < bolt["x"] < WIDTH + 20:
+            elif not 30 < bolt["y"] < HEIGHT + 20 or not -20 < bolt["x"] < WIDTH + 20:
                 self.bolts.remove(bolt)
 
     def fire_bolts(self, boss, count):
@@ -1169,7 +1560,8 @@ class Game:
             self.explode(cx, cy)
 
         if random.random() < drop_chance:
-            kinds = ["multi", "multi", "wide", "wide", "pierce", "pierce", "beam"]
+            kinds = ["multi", "multi", "wide", "wide", "pierce", "pierce", "beam",
+                     "gravity"]
             if self.lives < 5:
                 kinds.append("life")
             self.capsules.append(Capsule(cx, cy, random.choice(kinds)))
@@ -1231,13 +1623,15 @@ class Game:
         self.burst(self.paddle_x, PADDLE_Y, color, 20)
         names = {"multi": "MULTI-ORB", "wide": "WIDE DECK",
                  "pierce": "PHASE ORB", "life": "EXTRA LIFE",
-                 "beam": "BEAM READY"}
+                 "beam": "BEAM READY", "gravity": "GRAVITATOR"}
         self.floaters.append([self.paddle_x, PADDLE_Y - 30, names[kind], 1.2, color])
         if kind == "wide":
             self.wide_timer = 12.0
             self.jam_timer = 0.0       # a wide deck also clears a jam
         elif kind == "pierce":
             self.pierce_timer = 7.0
+        elif kind == "gravity":
+            self.gravity_timer = GRAVITY_TIME
         elif kind == "beam":
             self.beam_shots = min(BEAM_MAX_SHOTS, self.beam_shots + 1)
         elif kind == "life":
@@ -1263,10 +1657,12 @@ class Game:
         self.orbs_lost += 1
         self.shake = 12
         self.capsules.clear()
-        self.wide_timer = self.pierce_timer = 0
+        self.wide_timer = self.pierce_timer = self.gravity_timer = 0
         self.beam_shots = 0
         self.beam_timer = 0.0
         self.clear_attacks()
+        if self.boss:
+            self.boss.orb_lost()
         sfx("C3", 0.3)
         if self.lives <= 0:
             self.record_score()
@@ -1395,7 +1791,13 @@ class Game:
         for b in self.blocks:
             r = b.rect
             if b.kind == "B":
-                self.draw_boss(b, target)
+                if isinstance(b, DreadBorax):
+                    self.draw_borax(b)
+                elif isinstance(b, Mechanoth):
+                    self.draw_mechanoth(b, target)
+                else:
+                    self.draw_eye(b, target)
+                self.draw_boss_health(b)
                 continue
             if b.is_drone:
                 self.draw_drone(b, target)
@@ -1473,7 +1875,7 @@ class Game:
         blink = PINK if int(self.time * 3 + b.phase) % 2 else WHITE
         screen.draw.filled_circle((cx, cy - 21), 2, blink)
 
-    def draw_boss(self, b, target):
+    def draw_eye(self, b, target):
         r = b.rect
         cx, cy = r.center
         hot = (PINK, ORANGE, RED)[b.stage]
@@ -1515,12 +1917,382 @@ class Game:
             for k in range(b.shield):
                 ring = r.inflate(22 + k * 10, 18 + k * 8)
                 pygame.draw.ellipse(screen.surface, shade(CYAN, 0.6 + 0.4 * pulse), ring, 2)
-        # health bar
-        bar = Rect(r.left + 20, r.top - 14, r.width - 40, 7)
+
+    def draw_boss_health(self, b):
+        hot = (PINK, ORANGE, RED)[b.stage]
+        bar = Rect(0, 0, max(90, b.rect.width - 40), 7)
+        bar.midbottom = (b.rect.centerx, max(64, b.rect.top - 7))
+        bar.clamp_ip(Rect(4, 0, WIDTH - 8, HEIGHT))
         screen.draw.filled_rect(bar, (30, 14, 40))
         filled = int(bar.width * max(0, b.hp) / b.max_hp)
         screen.draw.filled_rect(Rect(bar.left, bar.top, filled, bar.height), hot)
         screen.draw.rect(bar, WHITE)
+
+    def draw_borax(self, b):
+        """A horned iron ball. Its back is torn open, baring the core: that gap
+        is exactly the weak spot."""
+        stunned = b.stun > 0
+        hot = ((255, 150, 30), (255, 95, 25), RED)[b.stage]
+        pulse = 0.7 + 0.3 * math.sin(self.time * (4 + 2 * b.stage))
+        ready = 0.0                    # how close it is to firing
+        if b.fire_gap() and not stunned:
+            ready = clamp(1 - b.fire_timer / 0.6, 0, 1)
+        cos, sin = math.cos(b.facing), math.sin(b.facing)
+        half, scale = 84, 2
+        layer = pygame.Surface((half * 2 * scale, half * 2 * scale), pygame.SRCALPHA)
+        R = BORAX_R
+
+        def tint(color, amount=1.0):
+            color = shade(color, amount)
+            if b.flash:
+                color = tuple(int(c + (255 - c) * b.flash * 0.6) for c in color)
+            return color
+
+        def at(x, y):                  # x is forwards, the way it's facing
+            return ((half + x * cos - y * sin) * scale, (half + x * sin + y * cos) * scale)
+
+        def rim(angle, radius):        # 0 is straight ahead, pi is its back
+            return math.cos(angle) * radius, math.sin(angle) * radius
+
+        def poly(points, fill, edge=None, width=1):
+            points = [at(*point) for point in points]
+            pygame.draw.polygon(layer, fill, points)
+            if edge:
+                pygame.draw.polygon(layer, edge, points, int(width * scale))
+
+        def disc(x, y, radius, color, width=0):
+            pygame.draw.circle(layer, color, at(x, y), radius * scale, int(width * scale))
+
+        def curve(points, color, width):
+            pygame.draw.lines(layer, color, False, [at(*q) for q in points], int(width * scale))
+
+        # embers streaming out behind it as it moves
+        if not stunned:
+            for k in range(1, 5):
+                draw_glow((b.x - cos * k * 16, b.y - sin * k * 16), 60 - k * 9,
+                          shade(hot, round(0.45 - k * 0.09, 2)))
+        draw_glow((b.x, b.y), 92, shade(YELLOW if stunned else hot, round(0.5 * pulse, 1)))
+
+        dark, iron, light = (22, 16, 26), (74, 62, 78), (176, 160, 172)
+        # ---- horns and rim spikes, on the armoured side only
+        for side in (-1, 1):
+            poly([rim(side * 0.62, R - 3), rim(side * 1.02, R - 3), rim(side * 0.56, R + 17)],
+                 tint(light, 0.85), tint(dark))
+            poly([rim(side * 0.78, R - 3), rim(side * 1.02, R - 3), rim(side * 0.56, R + 17)],
+                 tint(light, 0.5))
+            for angle in (1.28, 1.58):
+                poly([rim(side * (angle - 0.12), R - 2), rim(side * (angle + 0.12), R - 2),
+                      rim(side * angle, R + 8)], tint(light, 0.7), tint(dark))
+        # ---- the ball, lit from the top left whichever way it's facing
+        middle = half * scale
+        for k in range(22):
+            t = k / 21
+            color = tuple(int(a + (c - a) * t ** 1.3) for a, c in zip((24, 18, 30), (128, 112, 128)))
+            pygame.draw.circle(layer, tint(color), (middle - 17 * t * scale, middle - 19 * t * scale),
+                               R * (1 - 0.86 * t) * scale)
+        # plates wrapped around it, joined by molten seams
+        for lon in (0.0, 0.62):
+            points = [(R * math.sin(lon) * math.cos(t / 10), R * math.sin(t / 10))
+                      for t in range(-15, 16)]
+            curve(points, tint(dark), 4)
+            curve(points, tint(hot, 0.35 + 0.45 * pulse), 1.5)
+        for lat in (-0.75, 0.75):
+            y, reach = R * math.sin(lat), R * math.cos(lat)
+            points = [(reach * math.sin(lon / 10), y) for lon in range(0, 16)]
+            curve(points, tint(dark), 4)
+            curve(points, tint(hot, 0.35 + 0.45 * pulse), 1.5)
+        for x, y in ((8, 25), (8, 12), (22, 41), (6, 38)):
+            for side in (-1, 1):
+                disc(x, side * y, 2.5, tint(dark))
+                disc(x - 0.5, side * y - 0.5, 1.5, tint(light, 0.8))
+
+        # ---- its back: a ragged hole with the core inside
+        first, last = math.pi - BORAX_WEAK, math.pi + BORAX_WEAK
+        steps = 14
+        outer = [rim(first + (last - first) * k / steps, R) for k in range(steps + 1)]
+        ragged = [rim(first + (last - first) * k / steps, R - (14 if k % 2 else 24))
+                  for k in range(1, steps)]
+        hole = outer + ragged[::-1]
+        bright = 1.0 if stunned else pulse
+        poly(hole, tint((58, 26, 10)), tint(dark), 2)
+        for depth, color in ((10, shade(ORANGE, 0.6)), (6, shade(YELLOW, 0.7)), (3, YELLOW)):
+            curve([rim(first + 0.12 + (last - first - 0.24) * k / steps, R - depth)
+                   for k in range(steps + 1)], tint(color, bright), depth * 0.8)
+        for k in range(-2, 3):         # ribs across the gap
+            angle = math.pi + k * BORAX_WEAK * 0.38
+            curve([rim(angle, R + 1), rim(angle, R - 15)], tint(dark), 3)
+        curve(outer, tint(YELLOW, bright), 2.5)
+        # iron rim around the rest of it
+        curve([rim(-first + 2 * first * k / 40, R - 1) for k in range(41)], tint(hot, 0.85), 2.5)
+
+        # cracks spread from the hole as it's hurt
+        wounds = [[(-24, 10), (-14, 14), (-12, 22), (-2, 24)], [(-26, -8), (-16, -10), (-12, -19), (0, -22)],
+                  [(-22, 0), (-12, -3), (-6, 4), (6, 1)], [(-14, 32), (-6, 34), (2, 40)]]
+        for wound in wounds[:b.stage * 2]:
+            for width, color in ((4.5, tint((14, 6, 12))), (2.5, tint(hot)), (1, tint(YELLOW, pulse))):
+                curve(wound, color, width)
+
+        # ---- face
+        brow = tint(iron, 0.8)
+        for side in (-1, 1):
+            poly([(14, side * 9), (33, side * 6), (34, side * 13), (22, side * 25), (13, side * 20)],
+                 tint(dark))
+            if stunned:
+                for a, c in (((17, 10), (29, 20)), ((29, 10), (17, 20))):
+                    curve([(a[0], side * a[1]), (c[0], side * c[1])], WHITE, 2.5)
+                continue
+            poly([(18, side * 10), (31, side * 8), (31, side * 13), (22, side * 21)],
+                 tint(hot), tint(YELLOW, pulse), 1)
+            disc(27, side * 11.5, 2.5, WHITE)
+            # heavy slanting brows
+            poly([(31, side * 3), (37, side * 6), (26, side * 27), (19, side * 27)],
+                 brow, tint(dark), 1.5)
+        # a fanged mouth along its front edge, which opens to fire
+        gape = 5 + 4 * ready - (2 if stunned else 0)
+        lips = [rim(-0.5 + k * 0.1, R - 3) for k in range(11)]
+        back = [rim(0.5 - k * 0.1, R - 3 - gape) for k in range(11)]
+        poly(lips + back, tint(dark), tint(hot, 0.7))
+        curve([rim(-0.4 + k * 0.1, R - 3 - gape / 2) for k in range(9)],
+              tint(hot, 0.5 + 0.5 * ready), 2)
+        for k in range(-2, 3):
+            poly([rim(k * 0.2 - 0.07, R - 3 - gape), rim(k * 0.2 + 0.07, R - 3 - gape),
+                  rim(k * 0.2, R - 1)], tint((235, 225, 205)))
+
+        # ---- how long the stun has left
+        if stunned:
+            end = math.tau * b.stun / BORAX_STUN
+            count = max(2, int(48 * b.stun / BORAX_STUN))
+            points = []
+            for k in range(count + 1):
+                angle = -math.pi / 2 - end * k / count
+                points.append((middle + math.cos(angle) * (R + 24) * scale,
+                               middle + math.sin(angle) * (R + 24) * scale))
+            pygame.draw.lines(layer, YELLOW, False, points, 3 * scale)
+
+        small = pygame.transform.smoothscale(layer, (half * 2, half * 2))
+        screen.surface.blit(small, (b.x - half, b.y - half))
+
+        # ---- light from the core, eyes and mouth
+        def place(x, y):
+            return b.x + x * cos - y * sin, b.y + x * sin + y * cos
+
+        for angle in (-0.8, 0, 0.8):
+            draw_glow(place(*rim(math.pi + angle, R - 8)), 34,
+                      shade(YELLOW, round((0.9 if stunned else 0.6) * pulse, 1)))
+        if not stunned:
+            for side in (-1, 1):
+                draw_glow(place(26, side * 13), 20, shade(hot, 0.8))
+        if ready:
+            draw_glow(place(R, 0), 42, shade(RED, round(ready, 1)))
+        if stunned:
+            for k in range(4):
+                a = self.time * 3 + k * math.tau / 4
+                self.draw_star_icon(b.x + math.cos(a) * 36, b.y - R - 2 + math.sin(a) * 8, 7, True)
+            if self.state == "play" and random.random() < 0.25:
+                angle = random.uniform(first, last)       # sparks fly out of the gap
+                arc = [place(*rim(angle + random.uniform(-0.15, 0.15), R - 12 + k * 7))
+                       for k in range(5)]
+                pygame.draw.lines(screen.surface, YELLOW, False, arc, 2)
+
+    def draw_mechanoth(self, b, target):
+        """A giant armoured spider. The body is drawn at double size and scaled
+        down, which smooths its edges."""
+        hot = (GREEN, ORANGE, RED)[b.stage]
+        pulse = 0.7 + 0.3 * math.sin(self.time * (3 + 2 * b.stage))
+        crouch = b.shielded and b.perch < MECH_CROUCH
+        ready = 0.0                    # how close it is to attacking
+        if b.shielded and not crouch:
+            ready = clamp(1 - b.fire_timer / 0.6, 0, 1)
+        warping = bool(self.warp)
+        # its head points into the stage on a wall, or along its jump
+        ahead = -b.side if b.shielded else b.side
+        cx, cy = b.x, b.y
+        if crouch and self.state == "play":
+            cx += random.uniform(-2, 2)
+        breath = math.sin(self.time * 2.2) * 2
+
+        # a fading trail and a thruster flame while it jumps
+        if not b.shielded:
+            for k in range(1, 6):
+                draw_glow(b.path(max(0.0, b.jump - k * 0.035)), 64 - k * 8,
+                          shade(hot, round(0.5 - k * 0.08, 2)))
+            for length, color in ((46, hot), (28, YELLOW), (14, WHITE)):
+                length *= random.uniform(0.8, 1.2)
+                back = cx - ahead * 62
+                pygame.draw.polygon(screen.surface, color, [
+                    (back, cy - length * 0.3), (back, cy + length * 0.3),
+                    (back - ahead * length, cy)])
+        draw_glow((cx, cy), 110, shade(hot, round(0.45 * pulse, 1)))
+
+        half, scale = 160, 2
+        layer = pygame.Surface((half * 2 * scale, half * 2 * scale), pygame.SRCALPHA)
+
+        def tint(color, amount=1.0):
+            color = shade(color, amount)
+            if b.flash:
+                color = tuple(int(c + (255 - c) * b.flash * 0.7) for c in color)
+            return color
+
+        def at(x, y):                  # x is forwards, y is down
+            return ((half + ahead * x) * scale, (half + y) * scale)
+
+        def poly(points, fill, edge=None, width=1):
+            points = [at(*point) for point in points]
+            pygame.draw.polygon(layer, fill, points)
+            if edge:
+                pygame.draw.polygon(layer, edge, points, int(width * scale))
+
+        def disc(x, y, radius, color, width=0):
+            pygame.draw.circle(layer, color, at(x, y), radius * scale, int(width * scale))
+
+        def line(start, end, color, width):
+            pygame.draw.line(layer, color, at(*start), at(*end), int(width * scale))
+
+        def limb(start, end, w0, w1, fill, edge):
+            (x0, y0), (x1, y1) = start, end
+            length = math.hypot(x1 - x0, y1 - y0) or 1
+            nx, ny = -(y1 - y0) / length / 2, (x1 - x0) / length / 2
+            poly([(x0 + nx * w0, y0 + ny * w0), (x1 + nx * w1, y1 + ny * w1),
+                  (x1 - nx * w1, y1 - ny * w1), (x0 - nx * w0, y0 - ny * w0)], fill, edge)
+
+        steel, dark, light = (62, 70, 94), (26, 29, 44), (136, 148, 178)
+        outline = tint(hot, 0.8)
+
+        # ---- legs: thigh, piston, shin and a blade for a foot
+        joints = []
+        for k in (3, 2, 1, 0):
+            for up in (-1, 1):
+                hip = (20 - k * 13, up * 18)
+                if b.shielded:         # blades dug into the wall
+                    sway = math.sin(self.time * 2.2 + k) * 2
+                    knee = (46 - k * 25, up * (108 - k * 18 + sway))
+                    ankle = (-22 - k * 8, up * (122 - k * 25 + sway))
+                    tip = (-64, up * (136 - k * 27))
+                else:                  # swept out, kicking as it flies
+                    kick = math.sin(self.time * 9 + k * 1.3 + up) * 7
+                    knee = (54 - k * 34, up * (62 + kick))
+                    ankle = (84 - k * 54, up * (96 + kick))
+                    tip = (94 - k * 68, up * (130 + kick))
+                tone = 1.0 - k * 0.13
+                limb(hip, knee, 13, 9, tint(steel, tone), tint(dark))
+                line((hip[0] + 4, hip[1]), (knee[0] + 3, knee[1] - up * 6), tint(light, tone), 1.5)
+                line(((hip[0] + knee[0]) / 2, (hip[1] + knee[1]) / 2),
+                     ((knee[0] + ankle[0]) / 2, (knee[1] + ankle[1]) / 2), tint(light, 0.5), 2)
+                limb(knee, ankle, 9, 6, tint(steel, tone * 0.8), tint(dark))
+                limb(ankle, tip, 7, 0, tint(light, tone), outline)
+                # a spike on the knee, and a lit joint
+                poly([(knee[0] - 5, knee[1]), (knee[0] + 5, knee[1]),
+                      (knee[0] + 4, knee[1] + up * 15)], tint(light, tone), tint(dark))
+                disc(*knee, 7, tint(dark))
+                disc(*knee, 4.5, tint(hot, pulse))
+                disc(*ankle, 4, tint(dark))
+                disc(*ankle, 2, tint(hot, 0.8))
+                joints.append(knee)
+
+        # ---- abdomen: overlapping armour plates around a reactor
+        for x, up in ((-58, -1), (-58, 1), (-44, -1), (-44, 1), (-26, -1), (-26, 1)):
+            poly([(x - 2, up * 24), (x + 12, up * 30), (x - 12, up * 49)],
+                 tint(light, 0.8), tint(dark))
+        shell = [(-72, 0), (-64, -22), (-44, -37), (-18, -38), (2, -25), (8, 0),
+                 (2, 25), (-18, 38), (-44, 37), (-64, 22)]
+        poly(shell, tint(dark), outline, 2)
+        for x, reach, tone in ((-64, 20, 0.55), (-48, 32, 0.75), (-30, 36, 0.95), (-12, 33, 1.1)):
+            for up in (-1, 1):
+                poly([(x, up * 7), (x - 4, up * reach), (x + 13, up * (reach - 2)), (x + 16, up * 7)],
+                     tint(steel, tone), tint(dark))
+                line((x - 3, up * (reach - 2)), (x + 12, up * (reach - 4)), tint(light, tone), 1.5)
+        # the reactor, behind an hourglass grille
+        core = (-28, 0)
+        disc(*core, 19, tint(dark))
+        disc(*core, 17, tint(hot, 0.35))
+        disc(*core, 10 + 2 * pulse, tint(hot, pulse))
+        disc(*core, 6, tint(WHITE, 0.6 + 0.4 * pulse))
+        for side in (-1, 1):
+            poly([(core[0] + side * 2, 0), (core[0] + side * 18, -10), (core[0] + side * 18, 10)],
+                 tint(dark))
+        disc(*core, 18, outline, 2)
+        # cracks across the plates as it takes damage
+        wounds = [[(-60, -24), (-50, -15), (-52, -6), (-42, -2)],
+                  [(-6, 30), (-12, 20), (-6, 14), (-14, 8)],
+                  [(-34, 36), (-38, 26), (-30, 22)], [(-12, -34), (-16, -24), (-8, -18), (-12, -8)]]
+        for wound in wounds[:b.stage * 2]:
+            for width, color in ((5, tint((10, 4, 18))), (2.5, tint(hot)), (1, tint(YELLOW, pulse))):
+                pygame.draw.lines(layer, color, False, [at(*q) for q in wound], int(width * scale))
+
+        # ---- thorax and head
+        poly([(-2, -17), (14, -24), (30, -17), (34, 0), (30, 17), (14, 24), (-2, 17)],
+             tint(steel, 0.9), outline, 1.5)
+        poly([(4, -9), (24, -12), (24, 12), (4, 9)], tint(steel, 1.25), tint(dark))
+        for x in (9, 14, 19):
+            line((x, -6), (x, 6), tint(hot, pulse), 1.5)
+        # mandibles, which open as it gets ready to attack
+        spread = 1 if warping else ready
+        for up in (-1, 1):
+            elbow = (64, up * (13 + 9 * spread))
+            limb((48, up * 11), elbow, 9, 7, tint(steel), tint(dark))
+            limb(elbow, (80, up * (3 + 11 * spread)), 7, 0, tint(light), outline)
+        head = [(24, -20), (42, -25), (58, -14), (62, 0), (58, 14), (42, 25), (24, 20), (30, 0)]
+        poly(head, tint(steel, 1.1), outline, 2)
+        poly([(34, -16), (44, -20), (56, -11), (58, 0), (40, -3)], tint(light, 0.65))
+        # horns
+        for up in (-1, 1):
+            poly([(30, up * 19), (40, up * 23), (22, up * 42)], tint(light, 0.9), tint(dark))
+        eye = PURPLE if warping else RED if ready or crouch else YELLOW if b.stage < 2 else RED
+        for x, y, size in ((50, 8, 6), (40, 15, 4), (33, 10, 2.5), (55, 2.5, 2.5)):
+            for up in (-1, 1):
+                disc(x, up * y, size + 1.5, tint((10, 8, 18)))
+                disc(x, up * y, size, eye)
+                disc(x + size * 0.3, up * y - size * 0.3, size * 0.4, WHITE)
+
+        small = pygame.transform.smoothscale(layer, (half * 2, half * 2))
+        screen.surface.blit(small, (cx - half, cy - half + breath * 0.5))
+
+        def place(x, y):               # the same spot on the screen
+            return (cx + ahead * x, cy + y + breath * 0.5)
+
+        # ---- light: the reactor, its eyes, and its mouth before an attack
+        draw_glow(place(*core), 40, shade(hot, round(0.9 * pulse, 1)))
+        for up in (-1, 1):
+            draw_glow(place(50, up * 8), 22, shade(eye, 0.8))
+        if warping or ready:
+            strength = 1.0 if warping else round(ready, 1)
+            draw_glow(place(74, 0), 44, shade(PURPLE if warping else RED, strength))
+            screen.draw.filled_circle(place(74, 0), 5 * strength, WHITE)
+        # sparks jump from the reactor to its legs when it's badly damaged
+        if b.stage and self.state == "play" and random.random() < 0.12 * b.stage:
+            x, y = random.choice(joints)
+            arc = [place(*core)]
+            for k in range(1, 6):
+                t = k / 6
+                arc.append(place(core[0] + (x - core[0]) * t + random.uniform(-7, 7),
+                                 y * t + random.uniform(-7, 7)))
+            arc.append(place(x, y))
+            pygame.draw.lines(screen.surface, hot, False, arc, 3)
+            pygame.draw.lines(screen.surface, WHITE, False, arc, 1)
+        if b.shielded and (not crouch or int(self.time * 14) % 2):
+            self.draw_mech_shield(b)   # it flickers just before a jump
+
+    def draw_mech_shield(self, b):
+        """An energy dome: the bright ring is exactly where orbs bounce off."""
+        glow = 0.7 + 0.3 * math.sin(self.time * 5)
+        draw_glow((b.x, b.y), MECH_SHIELD_R + 12, shade(CYAN, 0.2))
+        ring = pygame.Surface(((MECH_SHIELD_R + 4) * 4,) * 2, pygame.SRCALPHA)
+        mid = ring.get_width() / 2
+
+        def spot(angle, radius):
+            return (mid + math.cos(angle) * radius * 2, mid + math.sin(angle) * radius * 2)
+
+        # hexagons turning against each other inside the ring
+        for turn, strength in ((0.5, 0.5), (-0.35, 0.3)):
+            points = [spot(self.time * turn + k * math.tau / 6, MECH_SHIELD_R - 1) for k in range(6)]
+            pygame.draw.polygon(ring, shade(CYAN, strength * glow), points, 2)
+        pygame.draw.circle(ring, shade(CYAN, glow), (mid, mid), MECH_SHIELD_R * 2, 4)
+        for k in range(6):             # bright nodes running around the edge
+            x, y = spot(self.time * 0.5 + k * math.tau / 6, MECH_SHIELD_R - 1)
+            pygame.draw.circle(ring, WHITE, (x, y), 6)
+        size = ring.get_width() // 2
+        screen.surface.blit(pygame.transform.smoothscale(ring, (size, size)),
+                            (b.x - size / 2, b.y - size / 2))
 
     def draw_boss_cracks(self, b, cx, cy, pulse):
         """Molten fractures that spread across the hull as it loses health."""
@@ -1571,31 +2343,41 @@ class Game:
             core = [(cx + x, cy + y) for x, y in points]
             pygame.draw.aalines(surface, shade((255, 235, 170), 0.6 + 0.4 * pulse), False, core)
 
-    def draw_lance(self):
-        if not self.lance:
+    def draw_warp(self):
+        if not self.warp:
             return
-        area = self.lance_rect()
-        now = self.lance["time"]
-        if now < LANCE_WARN:
-            # warning: a marked column that blinks faster as it is about to fire
-            blink = 0.5 + 0.5 * math.sin(now * (10 + 25 * now / LANCE_WARN))
-            for x in (area.left, area.right):
-                screen.draw.line((x, area.top), (x, area.bottom), shade(RED, 0.35 + 0.65 * blink))
+        area = self.warp["area"]
+        now = self.warp["time"]
+        sideways = area.width > area.height
+        if now < WARP_WARN:
+            # warning: a marked strip that blinks faster as it is about to fire
+            blink = 0.5 + 0.5 * math.sin(now * (10 + 25 * now / WARP_WARN))
+            edge = shade(PURPLE, 0.35 + 0.65 * blink)
+            if sideways:
+                for y in (area.top, area.bottom):
+                    screen.draw.line((area.left, y), (area.right, y), edge)
+            else:
+                for x in (area.left, area.right):
+                    screen.draw.line((x, area.top), (x, area.bottom), edge)
             layer = pygame.Surface(area.size)
-            layer.fill(shade(RED, 0.12 + 0.12 * blink))
+            layer.fill(shade(PURPLE, 0.12 + 0.12 * blink))
             screen.surface.blit(layer, area.topleft, special_flags=pygame.BLEND_RGB_ADD)
             return
-        fade = 1 - 0.5 * (now - LANCE_WARN) / LANCE_FIRE
-        for scale, color in ((1.0, shade(RED, 0.8 * fade)), (0.55, shade(ORANGE, fade)),
+        fade = 1 - 0.5 * (now - WARP_WARN) / WARP_FIRE
+        for scale, color in ((1.0, shade(PURPLE, 0.8 * fade)), (0.55, shade(PINK, 0.7 * fade)),
                              (0.2, shade(WHITE, fade))):
-            width = max(2, int(area.width * scale))
-            layer = pygame.Surface((width, area.height))
+            strip = area.copy()
+            if sideways:
+                strip.height = max(2, int(area.height * scale))
+            else:
+                strip.width = max(2, int(area.width * scale))
+            strip.center = area.center
+            layer = pygame.Surface(strip.size)
             layer.fill(color)
-            screen.surface.blit(layer, (area.centerx - width // 2, area.top),
-                                special_flags=pygame.BLEND_RGB_ADD)
+            screen.surface.blit(layer, strip.topleft, special_flags=pygame.BLEND_RGB_ADD)
 
     def draw_bolts(self):
-        self.draw_lance()
+        self.draw_warp()
         for bolt in self.bolts:
             pos = (bolt["x"], bolt["y"])
             if bolt["kind"] == "seeker":
@@ -1679,6 +2461,12 @@ class Game:
             for i, (tx, ty) in enumerate(ball.trail):
                 size = 2 + i * (0.9 if ball.charged else 0.6)
                 screen.draw.filled_circle((tx, ty), size, shade(ball_color, 0.2 + i * 0.06))
+            if self.gravity_timer > 0:
+                for k in range(3):     # chevrons drifting upwards
+                    rise = (self.time * 1.5 + k / 3) % 1
+                    y = ball.y - 12 - rise * 22
+                    pygame.draw.lines(screen.surface, shade(PURPLE, 1.3 * (1 - rise)), False,
+                                      [(ball.x - 6, y + 5), (ball.x, y), (ball.x + 6, y + 5)], 2)
             draw_glow((ball.x, ball.y), 42 if ball.charged else 30, shade(ball_color, 0.7))
             screen.draw.filled_circle((ball.x, ball.y), BALL_R, ball_color)
             screen.draw.filled_circle((ball.x - 2, ball.y - 2), 4, WHITE)
@@ -1776,6 +2564,8 @@ class Game:
             timers.append((f"WIDE {self.wide_timer:0.0f}", GREEN))
         if self.pierce_timer > 0:
             timers.append((f"PHASE {self.pierce_timer:0.0f}", ORANGE))
+        if self.gravity_timer > 0:
+            timers.append((f"GRAVITATOR {self.gravity_timer:0.0f}", PURPLE))
         if self.jam_timer > 0:
             timers.append((f"JAMMED {self.jam_timer:0.0f}", RED))
         if self.beam_shots > 0:
@@ -1854,7 +2644,7 @@ class Game:
         possible = 3 * len(LEVELS)
         screen.draw.text(f"STARS {earned} / {possible}", center=(WIDTH / 2, 380),
                          fontsize=40, color=YELLOW)
-        per_row = 15                   # wrap so the stars always fit on screen
+        per_row = 18                   # wrap so the stars always fit on screen
         for i in range(possible):
             row, col = divmod(i, per_row)
             in_row = min(per_row, possible - row * per_row)
