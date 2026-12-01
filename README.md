@@ -51,7 +51,10 @@ wrong time locks the move for a moment, so mashing won't help.
 | Steel | Takes three hits |
 | Plasma core | Explodes |
 | Armour | Can't be broken |
-| Drone | Takes two hits. Destroy them all to clear the sector |
+| Drone | Takes two hits and shoots at your paddle. Destroy them all to clear the sector |
+
+A drone's eye flares red before it fires. Its bolts pass through blocks, and one
+that hits your paddle jams it, shrinking it for a couple of seconds.
 
 ## Power-ups
 
