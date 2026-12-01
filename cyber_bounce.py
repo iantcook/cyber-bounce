@@ -97,7 +97,7 @@ DRONE_BOLT_SPEED = 200
 DRONE_JAM_TIME = 2.0
 
 # Gravitator power-up: orbs fall upwards, so few of them reach the paddle.
-GRAVITY = 240                     # upward pull, in pixels per second squared
+GRAVITY = 700                     # upward pull, in pixels per second squared
 GRAVITY_TIME = 10.0
 
 # Eye Of Chaos: the boss of the last sector. It sweeps from side to side, speeds
@@ -134,15 +134,16 @@ JAM_PADDLE_W = 50
 
 # Dread Borax: a big ball that bounces around the stage and jams the paddle if
 # it hits it. Hit the weak spot on its back to stun it; only then can it be hurt.
-BORAX_HP = 18
+BORAX_HP = 15
 BORAX_POINTS = 600
 BORAX_R = 48
-BORAX_SPEED = (190, 220, 250)     # one for each phase
+BORAX_SPEED = (160, 185, 210)     # one for each phase
 BORAX_TURN = 5.0                  # how fast it turns to face where it's going
 BORAX_WEAK = math.radians(80)     # half the width of the weak spot
 BORAX_STUN = 10.0
-BORAX_FIRE_GAP = (0, 2.6, 2.0)    # seconds between shots; it doesn't in phase 1
-BORAX_SEEKER = 0.3                # chance a phase 3 shot is a seeker
+BORAX_JAM_TIME = 2.5              # how long hitting the paddle jams it
+BORAX_FIRE_GAP = (0, 3.2, 2.6)    # seconds between shots; it doesn't in phase 1
+BORAX_SEEKER = 0.2                # chance a phase 3 shot is a seeker
 
 # Mechanoth: a giant spider with a shield that stops everything while it's on a
 # wall. It jumps to the other wall every so often, and can be hurt on the way.
@@ -756,7 +757,7 @@ class DreadBorax(Boss):
             self.deflect(0, -1)
         if self.bounce_off(game.paddle_rect):
             game.jam_paddle(clamp(self.x, game.paddle_rect.left, game.paddle_rect.right),
-                            PADDLE_Y)
+                            PADDLE_Y, BORAX_JAM_TIME)
         for block in game.blocks:
             if block is not self:
                 self.bounce_off(block.rect)
