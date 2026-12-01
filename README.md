@@ -87,8 +87,9 @@ A purple warp beam also teleports any orb it touches to a random spot, moving in
 a random direction.
 
 - **Dread Borax (sector 6)** is a big ball that bounces around the stage, and
-  jams your paddle if it hits it. Hit the glowing weak spot on its back to stun
-  it for 15 seconds. It can only be hurt while it's stunned.
+  jams your paddle if it hits it. Hit the glowing weak spot on its back to hurt
+  it a little and stun it for 15 seconds. While it's stunned, hits from any side
+  do much more damage.
 - **Mechanoth (sector 12)** is a giant spider that jumps from wall to wall every
   10 seconds. Its shield makes it invincible on a wall, so hit it while it's
   jumping.
