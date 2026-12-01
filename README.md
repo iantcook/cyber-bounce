@@ -4,7 +4,8 @@ A sci-fi brick breaker made with [Pygame Zero](https://pygame-zero.readthedocs.i
 
 Rogue drones have built fortresses in orbit. Aim your plasma orb, launch it off
 your hover-paddle, and bounce it through their defences. Destroy every drone to
-clear a sector, and fight your way through 15 of them to the Overseer.
+clear a sector, and fight your way through 18 of them, with three bosses along
+the way.
 
 ## Running the game
 
@@ -66,6 +67,7 @@ Destroyed blocks sometimes drop capsules. Catch them with your paddle.
 | `<>` | Wide deck | Widens your paddle for 12 seconds |
 | `^` | Phase orb | The orb passes through blocks, even armour, for 7 seconds |
 | `\|\|` | Beam | Fires a shot that destroys every block it touches except armour and drones. The orbs pause while it fires. |
+| `G` | Gravitator | Orbs fall upwards for 10 seconds, so they're much harder to lose |
 | `+1` | Extra life | Gives you another life |
 
 ## Stars
@@ -74,13 +76,24 @@ You earn up to three stars per sector, based on how many of its breakable
 blocks you destroyed before the last drone fell: 60% for two stars and 90% for
 three.
 
-## The Overseer
+## Bosses
 
-The last sector is a boss fight. The Overseer has three phases, getting faster
-and using more attacks as it loses health. Dodge its attacks or your paddle
-will be jammed, which shrinks it for a few seconds. You can shoot down its
-orange seekers with an orb. Phase orbs bounce off the Overseer, and the beam
-doesn't hurt it.
+Each boss has three phases, and gets tougher as it loses health. Their attacks
+jam your paddle, shrinking it for a few seconds. You can shoot down orange
+seekers with an orb. Phase orbs bounce off bosses, and the beam doesn't hurt
+them.
+
+A purple warp beam also teleports any orb it touches to a random spot, moving in
+a random direction.
+
+- **Dread Borax (sector 6)** is a big ball that bounces around the stage, and
+  jams your paddle if it hits it. Hit the glowing weak spot on its back to stun
+  it for 10 seconds. It can only be hurt while it's stunned.
+- **Mechanoth (sector 12)** is a giant spider that jumps from wall to wall every
+  10 seconds. Its shield makes it invincible on a wall, so hit it while it's
+  jumping.
+- **Eye Of Chaos (sector 18)** sweeps from side to side, getting faster and
+  using more attacks as the fight goes on.
 
 ## High score
 
