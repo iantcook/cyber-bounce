@@ -9,8 +9,8 @@ the way.
 
 ## Running the game
 
-You need Python 3 and Pygame Zero. It was made with Python 3.9, Pygame Zero
-1.2.1 and Pygame 2.6.1.
+You need Python 3, Pygame Zero and NumPy (installing Pygame Zero installs it
+too). It was made with Python 3.9, Pygame Zero 1.2.1 and Pygame 2.6.1.
 
 ```bash
 python3 -m pip install pgzero
@@ -30,6 +30,7 @@ python3 cyber_bounce.py
 | Space, as the orb hits the paddle | Perfect bounce |
 | Click, Up, W or Enter | Fire the beam, once you've caught one |
 | P | Pause |
+| M | Turn the music on or off |
 | Esc | Return to the title screen, or quit from there |
 
 ## Perfect bounces
@@ -96,6 +97,13 @@ a random direction.
   jumping. It has more HP than Dread Borax.
 - **Eye Of Chaos (sector 18)** sweeps from side to side, getting faster and
   using more attacks as the fight goes on.
+
+## Music
+
+The music is composed by the game's own code each time it starts, so there are
+no music files. Calm electronic music plays in the sectors, and hard rock takes
+over for the boss fights. It needs NumPy, which Pygame Zero's sound effects use
+too.
 
 ## High score
 
