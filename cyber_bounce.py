@@ -69,7 +69,7 @@ BALL_R = 9
 BALL_SPEED = 430
 BALL_SPEED_MAX = 660
 MAX_AIM = math.radians(72)        # launch angle limit either side of vertical
-POWERUP_CHANCE = 0.16
+POWERUP_CHANCE = 0.20
 
 # Perfect bounce: tap Space within this many seconds of the orb hitting the
 # paddle (before or after) to charge it. A charged orb is a little faster and
@@ -80,7 +80,7 @@ PERFECT_LOCKOUT = 0.35            # mashing penalty after a mistimed tap
 PERFECT_SPEED_BOOST = 1.05
 PERFECT_SPEED_MAX = BALL_SPEED_MAX * PERFECT_SPEED_BOOST
 PERFECT_DAMAGE = 2
-PERFECT_POWERUP_CHANCE = 0.32     # capsule chance for blocks it destroys
+PERFECT_POWERUP_CHANCE = 0.40     # capsule chance for blocks it destroys
 PERFECT_BONUS = 30
 PERFECT_CHIME_NOTES = ("G4", "E5")
 PERFECT_CHIME_TIME = 0.12
@@ -146,7 +146,7 @@ BORAX_POINTS = 600
 BORAX_R = 48
 BORAX_SPEED = (120, 140, 160)     # one for each phase
 BORAX_SPIN = (1.0, 1.15, 1.3)     # how fast it spins, in radians a second
-BORAX_WEAK = math.radians(60)     # half the width of the weak spot
+BORAX_WEAK = math.radians(80)     # half the width of the weak spot
 BORAX_BACK_DAMAGE = 1             # damage from the hit that stuns it
 BORAX_STUN_DAMAGE = 2             # each hit on it counts this many times
 BORAX_STUN = 15.0
