@@ -103,7 +103,7 @@ GRAVITY_TIME = 10.0
 
 # Eye Of Chaos: the boss of the last sector. It sweeps from side to side, speeds
 # up and fires more as it loses health, and its bolts jam (shrink) the paddle.
-BOSS_HP = 30
+BOSS_HP = 40
 BOSS_POINTS = 1000
 BOSS_W, BOSS_H = 200, 76
 BOSS_TOP = 92
@@ -136,11 +136,11 @@ JAM_PADDLE_W = 50
 # Dread Borax: a big ball that bounces around the stage and jams the paddle if
 # it hits it. Hit the weak spot on its back to hurt it a little and stun it. While
 # it's stunned, it can be hurt from anywhere, and by much more.
-BORAX_HP = 13
+BORAX_HP = 12
 BORAX_POINTS = 600
 BORAX_R = 48
 BORAX_SPEED = (120, 140, 160)     # one for each phase
-BORAX_TURN = 5.0                  # how fast it turns to face where it's going
+BORAX_SPIN = (1.0, 1.15, 1.3)     # how fast it spins, in radians a second
 BORAX_WEAK = math.radians(90)     # half the width of the weak spot
 BORAX_BACK_DAMAGE = 1             # damage from the hit that stuns it
 BORAX_STUN_DAMAGE = 3             # each hit on it counts this many times
@@ -152,7 +152,7 @@ BORAX_SEEKER = 0.2                # chance a phase 3 shot is a seeker
 # Mechanoth: a giant spider with a shield that stops everything while it's on a
 # wall. It jumps to the other wall every so often, and can be hurt on the way.
 # In phase 3 every jump also starts a rain attack.
-MECH_HP = 10
+MECH_HP = 15
 MECH_POINTS = 800
 MECH_JUMP_DAMAGE = 3              # each hit on it counts this many times
 MECH_R = 56
@@ -678,60 +678,23 @@ class EyeOfChaos(Boss):
                 (w - 22, h - 6), (34, h), (-34, h), (22 - w, h - 6)]
 
     def make_cracks(self, rng):
-        """Build this fight's cracks once, relative to the boss's centre, so
-        they move with it and never flicker.
-
-        Each crack runs in from the edge of the hull with a few forks, and
-        opens up gradually once the boss has lost "start" of its health.
-        """
+        """Cracks run in from the edges of the hull, around the eye."""
         hull = self.hull()
-        # (edge of the hull, how far along it), one side then the other
-        spots = [(4, 0.35), (6, 0.65), (1, 0.8), (3, 0.45), (7, 0.55),
-                 (5, 0.2), (1, 0.2), (5, 0.85), (2, 0.5), (0, 0.5)]
-        self.cracks = []
 
         def inside(x, y):
             for (x0, y0), (x1, y1) in zip(hull, hull[1:] + hull[:1]):
                 if (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0) < 0:
                     return False
-            return math.hypot(x, y) > 31       # keep off the eye
+            return math.hypot(x, y) > 41
 
-        def jagged(start, angle, length):
-            points, (x, y), step = [start], start, 0
-            while step < length:
-                stride = rng.uniform(5, 9)
-                turn = angle + rng.uniform(-0.75, 0.75)
-                x, y = x + math.cos(turn) * stride, y + math.sin(turn) * stride
-                if not inside(x, y):
-                    break
-                points.append((x, y))
-                step += stride
-            return points
-
-        for i, (edge, along) in enumerate(spots):
+        origins = []
+        # (edge of the hull, how far along it), one side then the other
+        for edge, along in ((4, 0.35), (6, 0.65), (1, 0.82), (3, 0.45), (7, 0.55),
+                            (4, 0.85), (1, 0.16), (6, 0.15), (2, 0.5), (0, 0.5)):
             (x0, y0), (x1, y1) = hull[edge], hull[(edge + 1) % len(hull)]
-            along += rng.uniform(-0.08, 0.08)
-            start = (x0 + (x1 - x0) * along, y0 + (y1 - y0) * along)
-            # head for a point part of the way out along the same side
-            goal = (start[0] * 0.5 + rng.uniform(-8, 8), rng.uniform(-10, 10))
-            angle = math.atan2(goal[1] - start[1], goal[0] - start[0])
-            main = max((jagged(start, angle, rng.uniform(44, 62)) for _ in range(6)),
-                       key=len)
-            forks = []
-            for at in (len(main) // 3, 2 * len(main) // 3):
-                if 0 < at < len(main) - 1:
-                    (ax, ay), (bx, by) = main[at - 1], main[at]
-                    bend = math.atan2(by - ay, bx - ax) + rng.choice((-1, 1)) * rng.uniform(0.6, 1.0)
-                    forks.append((at, jagged(main[at], bend, rng.uniform(12, 22))))
-            # a chip knocked out of the edge where the crack begins
-            length = math.hypot(x1 - x0, y1 - y0)
-            ux, uy = (x1 - x0) / length, (y1 - y0) / length
-            half, deep = rng.uniform(4, 7), rng.uniform(5, 8)
-            chip = [(start[0] - ux * half + uy * 2, start[1] - uy * half - ux * 2),
-                    (start[0] + ux * half + uy * 2, start[1] + uy * half - ux * 2),
-                    (start[0] - uy * deep, start[1] + ux * deep)]
-            self.cracks.append({"start": 0.04 + 0.085 * i, "main": main,
-                                "forks": forks, "chip": chip})
+            x, y = x0 + (x1 - x0) * along, y0 + (y1 - y0) * along
+            origins.append((x, y, math.atan2(-y, x * 0.62 - x)))
+        self.cracks = branching_cracks(rng, origins, inside, 46)
 
     def update(self, game, dt):
         self.shield_timer = max(0.0, self.shield_timer - dt)
@@ -776,7 +739,8 @@ class DreadBorax(Boss):
         """Back to the top of the stage, so it can't sit on the docked orb."""
         self.x, self.y = WIDTH / 2, 190.0
         self.direction = random.choice((-1, 1)) * random.uniform(0.5, 1.0) + math.pi / 2
-        self.facing = self.direction   # it turns smoothly, so this lags behind
+        self.facing = self.direction
+        self.spin = random.choice((-1, 1))      # which way it spins
         self.stun = 0.0
         self.rect.center = (int(self.x), int(self.y))
 
@@ -791,8 +755,9 @@ class DreadBorax(Boss):
         if self.stun > 0:
             self.stun = max(0.0, self.stun - dt)
             return
-        turn = (self.direction - self.facing + math.pi) % math.tau - math.pi
-        self.facing += clamp(turn, -BORAX_TURN * dt, BORAX_TURN * dt)
+        # it spins steadily whichever way it's going, so its back keeps coming
+        # round to face the paddle
+        self.facing = (self.facing + self.spin * BORAX_SPIN[self.stage] * dt) % math.tau
         distance = BORAX_SPEED[self.stage] * dt
         steps = max(1, math.ceil(distance / 4))
         for _ in range(steps):
@@ -1971,47 +1936,187 @@ class Game:
         screen.draw.filled_circle((cx, cy - 21), 2, blink)
 
     def draw_eye(self, b, target):
+        """A huge winged eye, with shards of broken space circling it."""
         r = b.rect
         cx, cy = r.center
         hot = (PINK, ORANGE, RED)[b.stage]
         pulse = 0.7 + 0.3 * math.sin(self.time * (3 + 3 * b.stage))
-        draw_glow((cx, cy), 130, shade(hot, 0.5 * pulse))
-        # hull
-        hull = (46, 34, 74)
-        if b.flash:
-            hull = tuple(int(c + (255 - c) * b.flash * 0.7) for c in hull)
-        points = [(cx + x, cy + y) for x, y in b.hull()]
-        pygame.draw.polygon(screen.surface, hull, points)
-        pygame.draw.polygon(screen.surface, hot, points, 3)
-        # armour plates and vents
+        ready = clamp(1 - b.fire_timer / 0.6, 0, 1)
+        warping = bool(self.warp)
+        glare = PURPLE if warping else RED if ready else hot
+        spin = self.time * (0.5 + 0.35 * b.stage)
+        half_w, half_h, scale = 170, 100, 2
+        layer = pygame.Surface((half_w * 2 * scale, half_h * 2 * scale), pygame.SRCALPHA)
+
+        def tint(color, amount=1.0):
+            color = shade(color, amount)
+            if b.flash:
+                color = tuple(int(c + (255 - c) * b.flash * 0.7) for c in color)
+            return color
+
+        def at(x, y):
+            return (half_w + x) * scale, (half_h + y) * scale
+
+        def poly(points, fill, edge=None, width=1):
+            points = [at(*point) for point in points]
+            pygame.draw.polygon(layer, fill, points)
+            if edge:
+                pygame.draw.polygon(layer, edge, points, int(width * scale))
+
+        def disc(x, y, radius, color, width=0):
+            pygame.draw.circle(layer, color, at(x, y), radius * scale, int(width * scale))
+
+        def line(start, end, color, width):
+            pygame.draw.line(layer, color, at(*start), at(*end), int(width * scale))
+
+        dark, steel, light = (18, 12, 34), (66, 52, 102), (150, 132, 190)
+        outline = tint(hot, 0.85)
+
+        # ---- shards circling it: half of each lap is behind the hull
+        shards = []
+        for k in range(8 + 2 * b.stage):
+            angle = spin + k * math.tau / (8 + 2 * b.stage)
+            wobble = math.sin(self.time * 2 + k * 1.7) * 5
+            shards.append((math.cos(angle) * 132, math.sin(angle) * 52 + wobble,
+                           math.sin(angle), self.time * 2 + k))
+
+        def draw_shards(front):
+            for x, y, depth, turn in shards:
+                if (depth > 0) != front:
+                    continue
+                size = 5.5 + 2.5 * depth
+                points = [(x + math.cos(turn + a) * size * stretch, y + math.sin(turn + a) * size * stretch)
+                          for a, stretch in ((0, 1.6), (1.9, 0.8), (math.pi, 1.2), (4.5, 0.7))]
+                poly(points, tint(steel, 0.9 + 0.3 * depth), tint(hot, 0.65 + 0.35 * depth))
+
+        for radius, strength in ((150, 0.3), (110, 0.45)):
+            draw_glow((cx, cy), radius, shade(hot, round(strength * pulse, 1)))
+        draw_shards(False)
+
+        # ---- wings: rows of blades spreading from the eye
+        flap = math.sin(self.time * 2.4) * 2
         for side in (-1, 1):
-            plate = [(cx + side * 44, r.top + 8), (cx + side * 68, r.top + 8),
-                     (cx + side * 88, cy - 6), (cx + side * 70, r.bottom - 14),
-                     (cx + side * 44, r.bottom - 12)]
-            pygame.draw.polygon(screen.surface, shade(hull, 0.65), plate)
-            pygame.draw.polygon(screen.surface, shade(hot, 0.7), plate, 1)
-            for k in range(3):
-                y = cy - 12 + k * 10
-                screen.draw.line((cx + side * 52, y), (cx + side * 72, y), shade(hot, pulse))
-        self.draw_boss_cracks(b, cx, cy, pulse)
-        # eye, which follows the orb and flares before it fires
-        ex = ey = 0.0
+            for k, (inner, outer, top, tip) in enumerate((
+                    (30, 104, -32, -50), (34, 120, -14, -22), (34, 116, 6, 12), (30, 98, 24, 40))):
+                drift = flap * (k - 1.5) * 0.6
+                poly([(side * inner, top - 4), (side * (inner + 30), top - 9 + drift),
+                      (side * outer, tip + drift), (side * (inner + 34), top + 15 + drift),
+                      (side * inner, top + 16)], tint(light, 0.55), tint(dark))
+                line((side * (inner + 30), top - 7 + drift), (side * (outer - 3), tip + drift),
+                     tint(light, 0.95), 1.5)
+        # the hull itself: this outline is where orbs bounce off
+        hull = b.hull()
+        poly(hull, tint(dark, 1.3))
+        for side in (-1, 1):
+            for x0, x1, tone in ((90, 64, 0.55), (74, 50, 0.8), (56, 34, 1.05)):
+                for up in (-1, 1):
+                    reach0 = 12 if x0 > 80 else 24 if x0 > 60 else 31
+                    reach1 = 26 if x1 > 60 else 31 if x1 > 40 else 33
+                    poly([(side * x0, up * 3), (side * x0, up * reach0), (side * x1, up * reach1),
+                          (side * (x1 - 6), up * 3)], tint(steel, tone), tint(dark))
+                    line((side * x0, up * reach0), (side * x1, up * reach1), tint(light, tone * 0.8), 1.5)
+            # a channel of light running out along each wing
+            line((side * 40, 0), (side * 92, -6), tint(dark), 6)
+            line((side * 40, 0), (side * 92, -6), tint(hot, 0.35 + 0.35 * pulse), 2.5)
+            beat = (self.time * 0.8) % 1
+            disc(side * (40 + 52 * beat), -6 * beat, 3, tint(WHITE, 0.8))
+            for k in range(3):         # small eyes set into the wing
+                x, y = side * (84 - k * 15), 13 + k * 4
+                disc(x, y, 4.5, tint(dark))
+                disc(x, y, 3.2, tint(glare, 0.5 + 0.5 * math.sin(self.time * 3 + k * 2) ** 2))
+                line((x, y - 3), (x, y + 3), tint(dark), 1)
+        pygame.draw.polygon(layer, outline, [at(*q) for q in hull], int(2.5 * scale))
+        paths = self.draw_molten_cracks(b, layer, at, scale, tint, hot, (255, 240, 200), pulse)
+
+        # ---- the great eye: a toothed ring turning around it
+        disc(0, 0, 40, tint(dark))
+        for k in range(14):
+            a = -spin * 1.2 + k * math.tau / 14
+            poly([(math.cos(a - 0.1) * 36, math.sin(a - 0.1) * 36), (math.cos(a + 0.1) * 36, math.sin(a + 0.1) * 36),
+                  (math.cos(a + 0.06) * 42, math.sin(a + 0.06) * 42), (math.cos(a - 0.06) * 42, math.sin(a - 0.06) * 42)],
+                 tint(light, 0.8))
+        disc(0, 0, 39, tint(steel), 4)
+        disc(0, 0, 36, outline, 1.5)
+        disc(0, 0, 34.5, tint((40, 14, 44)))
+        for k in range(12):            # veins across the white of the eye
+            a = k * math.tau / 12 + 0.2 * math.sin(k * 2.3)
+            x0, y0 = math.cos(a) * 34, math.sin(a) * 34
+            x1, y1 = math.cos(a + 0.18) * 27, math.sin(a + 0.18) * 27
+            line((x0, y0), (x1, y1), tint(hot, 0.5), 1)
+            line((x1, y1), (math.cos(a - 0.05) * 21, math.sin(a - 0.05) * 21), tint(hot, 0.4), 1)
+        ex = ey = 0.0                  # it watches the orb
         if target:
             dx, dy = target.x - cx, target.y - cy
             d = math.hypot(dx, dy) or 1
-            ex, ey = dx / d * 9, dy / d * 9
-        screen.draw.filled_circle((cx, cy), 27, (14, 8, 28))
-        screen.draw.circle((cx, cy), 27, hot)
-        charging = clamp(1 - b.fire_timer / 0.6, 0, 1)
-        if charging:
-            draw_glow((cx, cy), 60, shade(RED, 0.5 + charging))
-        screen.draw.filled_circle((cx + ex, cy + ey), 12 + 3 * charging,
-                                  RED if charging else YELLOW)
-        screen.draw.filled_circle((cx + ex * 1.3, cy + ey * 1.3), 4, WHITE)
-        if b.shield > 0:
-            for k in range(b.shield):
-                ring = r.inflate(22 + k * 10, 18 + k * 8)
-                pygame.draw.ellipse(screen.surface, shade(CYAN, 0.6 + 0.4 * pulse), ring, 2)
+            ex, ey = dx / d * 10, dy / d * 10
+        iris = 20 + 2 * ready
+        for k in range(8):
+            t = k / 7
+            color = tuple(int(a + (c - a) * t) for a, c in zip(shade(glare, 0.25), glare))
+            disc(ex, ey, iris * (1 - 0.6 * t), tint(color))
+        for k in range(24):            # fibres turning inside the iris
+            a = spin * 1.5 + k * math.tau / 24
+            near, far = (8, iris - 2) if k % 2 else (10, iris - 5)
+            line((ex + math.cos(a) * near, ey + math.sin(a) * near),
+                 (ex + math.cos(a + 0.22) * far, ey + math.sin(a + 0.22) * far),
+                 tint(YELLOW if k % 2 else WHITE, 0.45 + 0.25 * pulse), 1)
+        disc(ex, ey, iris, tint(dark), 2)
+        # a slit pupil, which opens wide before it attacks
+        wide = 3.5 + 6 * ready + (3 if warping else 0)
+        slit = [(ex + math.copysign(abs(math.sin(a)) ** 1.6, math.sin(a)) * wide, ey - math.cos(a) * 15)
+                for a in (k * math.tau / 24 for k in range(24))]
+        poly(slit, (6, 2, 12), tint(YELLOW, pulse), 1)
+        disc(ex - 7, ey - 8, 3.5, WHITE)
+        disc(ex + 6, ey + 8, 1.8, tint(WHITE, 0.8))
+        # armoured eyelids: it blinks, narrows when angry, and opens to attack
+        blink = max(0.0, 1 - abs((self.time % 4.6) - 0.12) / 0.12)
+        opened = clamp(0.8 - 0.12 * b.stage + 0.3 * ready - blink * (1 - ready), 0.04, 1.0)
+        for up in (-1, 1):
+            rim, edge = [], []
+            for k in range(17):
+                x = -35 + 70 * k / 16
+                curve = math.sqrt(max(0.0, 35 * 35 - x * x))
+                rim.append((x, up * curve))
+                edge.append((x, up * curve * opened))
+            poly(rim + edge[::-1], tint(steel, 1.0 if up < 0 else 0.75))
+            pygame.draw.lines(layer, tint(dark), False, [at(*q) for q in edge], 3 * scale)
+            pygame.draw.lines(layer, tint(hot, pulse), False, [at(*q) for q in edge], scale)
+        draw_shards(True)
+
+        # ---- its shield: one ring for each hit it can still take
+        for k in range(b.shield):
+            ring = Rect(0, 0, (r.width + 22 + k * 14) * scale, (r.height + 22 + k * 12) * scale)
+            ring.center = at(0, 0)
+            pygame.draw.ellipse(layer, tint(CYAN, 0.55 + 0.45 * pulse), ring, 2 * scale)
+            for n in range(10):
+                a = self.time * (1 if k else -1) + n * math.tau / 10
+                disc(math.cos(a) * ring.width / 2 / scale, math.sin(a) * ring.height / 2 / scale, 2.5, WHITE)
+
+        small = pygame.transform.smoothscale(layer, (half_w * 2, half_h * 2))
+        screen.surface.blit(small, (cx - half_w, cy - half_h))
+
+        # ---- light
+        def place(x, y):
+            return cx + x, cy + y
+
+        self.glow_cracks(b, paths, place, hot, pulse)
+        if opened > 0.3:
+            draw_glow(place(ex, ey), 46, shade(glare, round(0.5 * pulse + 0.5 * ready, 1)))
+        if warping or ready > 0.5:
+            draw_glow(place(0, 0), 92, shade(glare, 0.7))
+        for side in (-1, 1):
+            draw_glow(place(side * 70, 18), 26, shade(glare, round(0.5 * pulse, 1)))
+        # lightning between the eye and its shards once it's enraged
+        if b.stage and self.state == "play" and random.random() < 0.1 * b.stage:
+            x, y, _, _ = random.choice(shards)
+            arc = [place(math.copysign(38, x) * 0.9, y * 0.3)]
+            for k in range(1, 7):
+                t = k / 7
+                arc.append(place(math.copysign(34, x) + (x - math.copysign(34, x)) * t + random.uniform(-6, 6),
+                                 y * t + random.uniform(-8, 8)))
+            arc.append(place(x, y))
+            pygame.draw.lines(screen.surface, hot, False, arc, 3)
+            pygame.draw.lines(screen.surface, WHITE, False, arc, 1)
 
     def draw_boss_health(self, b):
         hot = (PINK, ORANGE, RED)[b.stage]
@@ -2449,55 +2554,6 @@ class Game:
             if b.stage:
                 x, y = points[int((self.time * 0.9 + i * 0.37) % 1 * len(points))]
                 draw_glow(place(x, y), 14, shade(hot, 0.7))
-
-    def draw_boss_cracks(self, b, cx, cy, pulse):
-        """Molten fractures that spread across the hull as it loses health."""
-        surface = screen.surface
-        lost = 1 - max(0, b.hp) / b.max_hp
-        heat = (ORANGE, ORANGE, RED)[b.stage]
-        wide = 1 + 0.35 * b.stage
-        paths = []                     # (points, width at the edge of the hull)
-        for crack in b.cracks:
-            grown = clamp((lost - crack["start"]) / 0.12, 0, 1)
-            if grown <= 0:
-                continue
-            count = max(2, math.ceil(grown * len(crack["main"])))
-            main = crack["main"][:count]
-            if len(main) < 2:
-                continue
-            paths.append((main, 3.2 * wide))
-            for at, fork in crack["forks"]:
-                if at < count - 1 and len(fork) > 1:
-                    paths.append((fork, 1.8 * wide))
-            if grown >= 1:
-                pygame.draw.polygon(surface, (10, 4, 18),
-                                    [(cx + x, cy + y) for x, y in crack["chip"]])
-
-        def wedge(points, width):
-            """A strip that tapers from width at the start to a point."""
-            left, right = [], []
-            for i, (x, y) in enumerate(points):
-                x0, y0 = points[max(0, i - 1)]
-                x1, y1 = points[min(len(points) - 1, i + 1)]
-                length = math.hypot(x1 - x0, y1 - y0) or 1
-                half = width / 2 * (1 - i / (len(points) - 1))
-                nx, ny = -(y1 - y0) / length * half, (x1 - x0) / length * half
-                left.append((cx + x + nx, cy + y + ny))
-                right.append((cx + x - nx, cy + y - ny))
-            return left + right[::-1]
-
-        if b.stage:
-            for points, width in paths:
-                for x, y in points[::2]:
-                    draw_glow((cx + x, cy + y), 12,
-                              shade(heat, round(0.35 * pulse * b.stage, 1)))
-        for points, width in paths:    # the dark gap in the plating
-            pygame.draw.polygon(surface, (10, 4, 18), wedge(points, width + 4))
-        for points, width in paths:    # molten metal inside it
-            pygame.draw.polygon(surface, shade(heat, 0.55 + 0.35 * pulse), wedge(points, width))
-        for points, width in paths:    # white-hot thread down the middle
-            core = [(cx + x, cy + y) for x, y in points]
-            pygame.draw.aalines(surface, shade((255, 235, 170), 0.6 + 0.4 * pulse), False, core)
 
     def draw_warp(self):
         if not self.warp:

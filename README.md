@@ -87,12 +87,13 @@ A purple warp beam also teleports any orb it touches to a random spot, moving in
 a random direction.
 
 - **Dread Borax (sector 6)** is a big ball that bounces around the stage, and
-  jams your paddle if it hits it. Hit the glowing weak spot on its back to hurt
+  jams your paddle if it hits it. It spins steadily as it goes, so the glowing
+  weak spot on its back keeps turning towards you. Hit it there to hurt
   it a little and stun it for 15 seconds. While it's stunned, hits from any side
   do much more damage.
 - **Mechanoth (sector 12)** is a giant spider that jumps from wall to wall every
   10 seconds. Its shield makes it invincible on a wall, so hit it while it's
-  jumping.
+  jumping. It has more HP than Dread Borax.
 - **Eye Of Chaos (sector 18)** sweeps from side to side, getting faster and
   using more attacks as the fight goes on.
 
