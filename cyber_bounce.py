@@ -155,7 +155,8 @@ BORAX_FIRE_GAP = (0, 4.0, 3.4)    # seconds between shots; it doesn't in phase 1
 BORAX_SEEKER = 0.2                # chance a phase 3 shot is a seeker
 
 # Mechanoth: a giant spider with a shield that stops everything while it's on a
-# wall. It jumps to the other wall every so often, and can be hurt on the way.
+# wall, where it crawls up and down. It jumps to the other wall every so often,
+# and can be hurt on the way.
 # In phase 3 every jump also starts a rain attack.
 MECH_HP = 15
 MECH_POINTS = 800
@@ -165,6 +166,9 @@ MECH_SHIELD_R = 72
 MECH_JUMP_GAP = 7.0               # seconds from one jump to the next
 MECH_CROUCH = 1.0                 # it crouches this long before jumping
 MECH_JUMP = 2.8                   # how long a jump lasts
+MECH_CRAWL = (60, 80, 100)        # how fast it crawls up and down a wall, per phase
+MECH_CRAWL_RANGE = (150, 420)     # the highest and lowest it goes on a wall
+MECH_STEP = 34                    # how far it crawls with each step of its legs
 MECH_FIRE_GAP = (2.4, 2.1, 1.8)   # seconds between attacks, for each phase
 MECH_ATTACKS = (("bolt",),
                 ("bolt", "bolt", "seeker"),
@@ -864,6 +868,20 @@ class DreadBorax(Boss):
         return True
 
 
+def mech_step(stride, offset):
+    """Where one of Mechanoth's feet is in its stride. Returns (slide, lift):
+    slide runs from 0.5 to -0.5 while the foot grips the wall and the body moves
+    past it, then the foot swings back up to the front, lift rising and falling
+    from 0 to 1 as it clears the wall."""
+    phase = (stride / MECH_STEP + offset) % 1
+    grip = 0.65                        # the share of each stride a foot grips for
+    if phase < grip:
+        return 0.5 - phase / grip, 0.0
+    swing = (phase - grip) / (1 - grip)
+    ease = swing * swing * (3 - 2 * swing)
+    return ease - 0.5, math.sin(math.pi * swing)
+
+
 class Mechanoth(Boss):
     name = "MECHANOTH"
     music = "mechanoth"
@@ -886,6 +904,9 @@ class Mechanoth(Boss):
         self.perch = MECH_JUMP_GAP     # seconds until the next jump
         self.start = self.end = (self.wall_x(self.side), 240.0)
         self.x, self.y = self.start
+        self.goal = random.uniform(*MECH_CRAWL_RANGE)   # where it's crawling to
+        self.stride = 0.0              # how far it has crawled (up is negative), for its legs
+        self.walk = 0.0                # 0 standing still, 1 walking, eased between
         self.rect.center = (int(self.x), int(self.y))
 
     @staticmethod
@@ -910,11 +931,12 @@ class Mechanoth(Boss):
                 self.side = -self.side
                 self.jump = 0.0
                 self.start = (self.x, self.y)
-                self.end = (self.wall_x(self.side), random.uniform(240, 380))
+                self.end = (self.wall_x(self.side), random.uniform(*MECH_CRAWL_RANGE))
                 sfx("D3", 0.2)
                 if self.stage == 2:    # its last phase: it brings down rain as it leaps
                     game.boss_attack(self, "rain")
             else:
+                self.crawl(dt)
                 self.attack(game, dt)
         else:
             self.jump += dt / MECH_JUMP
@@ -923,11 +945,31 @@ class Mechanoth(Boss):
                 self.perch = MECH_JUMP_GAP - MECH_JUMP
                 self.fire_timer = self.fire_gap()
                 self.x, self.y = self.end
+                self.goal = random.uniform(*MECH_CRAWL_RANGE)
                 game.shake = max(game.shake, 6)
                 sfx("C3", 0.15)
             else:
                 self.x, self.y = self.path(self.jump)
         self.rect.center = (int(self.x), int(self.y))
+
+    def crawl(self, dt):
+        """Creep up or down the wall, holding still while it crouches to jump."""
+        moving = self.perch >= MECH_CROUCH
+        self.walk = clamp(self.walk + (dt if moving else -dt) * 5, 0, 1)
+        if not moving:
+            return
+        gap = self.goal - self.y
+        step = MECH_CRAWL[self.stage] * dt
+        if abs(gap) <= step:
+            self.y = self.goal
+            low, high = MECH_CRAWL_RANGE
+            # head for somewhere a good distance away
+            self.goal = random.uniform(low, high)
+            if abs(self.goal - self.y) < 80:
+                self.goal = high if self.y < (low + high) / 2 else low
+        else:
+            self.y += math.copysign(step, gap)
+            self.stride += math.copysign(step, gap)
 
     def path(self, t):
         """Where it is when it's this far through its jump."""
@@ -2720,6 +2762,8 @@ class Game:
         cx, cy = b.x, b.y
         if crouch and self.state == "play":
             cx += random.uniform(-2, 2)
+        if b.shielded:                 # it heaves itself along with each step
+            cx += ahead * 2.5 * b.walk * abs(math.sin(b.stride / MECH_STEP * math.pi))
         breath = math.sin(self.time * 2.2) * 2
 
         # a fading trail and a thruster flame while it jumps
@@ -2774,11 +2818,14 @@ class Game:
         for k in (3, 2, 1, 0):
             for up in (-1, 1):
                 hip = (20 - k * 13, up * 18)
-                if b.shielded:         # blades dug into the wall
-                    sway = math.sin(self.time * 2.2 + k) * 2
-                    knee = (46 - k * 25, up * (108 - k * 18 + sway))
-                    ankle = (-22 - k * 8, up * (122 - k * 25 + sway))
-                    tip = (-64, up * (136 - k * 27))
+                if b.shielded:         # blades dug into the wall, stepping as it crawls
+                    sway = math.sin(self.time * 2.2 + k) * 2 * (1 - b.walk)
+                    slide, lift = mech_step(b.stride, (k + (up > 0)) % 2 * 0.5 + k * 0.06)
+                    slide *= MECH_STEP * b.walk
+                    lift *= b.walk
+                    knee = (46 - k * 25 + lift * 4, up * (108 - k * 18 + sway + lift * 10) + slide * 0.45)
+                    ankle = (-22 - k * 8 + lift * 12, up * (122 - k * 25 + sway - lift * 4) + slide * 0.85)
+                    tip = (-64 + lift * 18, up * (136 - k * 27 + sway) + slide)
                 else:                  # swept out, kicking as it flies
                     kick = math.sin(self.time * 9 + k * 1.3 + up) * 7
                     knee = (54 - k * 34, up * (62 + kick))

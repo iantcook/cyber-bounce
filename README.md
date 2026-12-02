@@ -92,8 +92,8 @@ a random direction.
   weak spot on its back keeps turning towards you. Hit it there to hurt
   it a little and stun it for 15 seconds. While it's stunned, hits from any side
   do much more damage.
-- **Mechanoth (sector 12)** is a giant spider that jumps from wall to wall every
-  7 seconds. Its shield makes it invincible on a wall, so hit it while it's
+- **Mechanoth (sector 12)** is a giant spider that crawls up and down a wall,
+  and jumps to the other wall every 7 seconds. Its shield makes it invincible on a wall, so hit it while it's
   jumping. It has more HP than Dread Borax.
 - **Eye Of Chaos (sector 18)** sweeps from side to side, getting faster and
   using more attacks as the fight goes on.
