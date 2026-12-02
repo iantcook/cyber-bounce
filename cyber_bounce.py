@@ -148,7 +148,7 @@ BORAX_SPEED = (120, 140, 160)     # one for each phase
 BORAX_SPIN = (1.0, 1.15, 1.3)     # how fast it spins, in radians a second
 BORAX_WEAK = math.radians(60)     # half the width of the weak spot
 BORAX_BACK_DAMAGE = 1             # damage from the hit that stuns it
-BORAX_STUN_DAMAGE = 3             # each hit on it counts this many times
+BORAX_STUN_DAMAGE = 2             # each hit on it counts this many times
 BORAX_STUN = 15.0
 BORAX_JAM_TIME = 1.5              # how long hitting the paddle jams it
 BORAX_FIRE_GAP = (0, 4.0, 3.4)    # seconds between shots; it doesn't in phase 1
@@ -159,12 +159,12 @@ BORAX_SEEKER = 0.2                # chance a phase 3 shot is a seeker
 # In phase 3 every jump also starts a rain attack.
 MECH_HP = 15
 MECH_POINTS = 800
-MECH_JUMP_DAMAGE = 3              # each hit on it counts this many times
+MECH_JUMP_DAMAGE = 2              # each hit on it counts this many times
 MECH_R = 56
 MECH_SHIELD_R = 72
-MECH_JUMP_GAP = 10.0              # seconds from one jump to the next
+MECH_JUMP_GAP = 7.0               # seconds from one jump to the next
 MECH_CROUCH = 1.0                 # it crouches this long before jumping
-MECH_JUMP = 2.4                   # how long a jump lasts
+MECH_JUMP = 2.8                   # how long a jump lasts
 MECH_FIRE_GAP = (2.4, 2.1, 1.8)   # seconds between attacks, for each phase
 MECH_ATTACKS = (("bolt",),
                 ("bolt", "bolt", "seeker"),
