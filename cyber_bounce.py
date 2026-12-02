@@ -159,7 +159,7 @@ MECH_R = 56
 MECH_SHIELD_R = 72
 MECH_JUMP_GAP = 10.0              # seconds from one jump to the next
 MECH_CROUCH = 1.0                 # it crouches this long before jumping
-MECH_JUMP = 3.2                   # how long a jump lasts
+MECH_JUMP = 2.4                   # how long a jump lasts
 MECH_FIRE_GAP = (2.4, 2.1, 1.8)   # seconds between attacks, for each phase
 MECH_ATTACKS = (("bolt",),
                 ("bolt", "bolt", "seeker"),
