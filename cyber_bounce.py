@@ -487,6 +487,61 @@ def shade(color, factor):
     return tuple(clamp(int(c * factor), 0, 255) for c in color)
 
 
+_drone_cache = {}
+
+
+def drone_body(hurt):
+    """The drone's armoured pod, arms and antenna, drawn at double size and
+    smoothly scaled down. The eye and rotors are added on top."""
+    if hurt in _drone_cache:
+        return _drone_cache[hurt]
+    half_w, half_h, scale = 40, 22, 2
+    layer = pygame.Surface((half_w * 2 * scale, half_h * 2 * scale), pygame.SRCALPHA)
+
+    def at(x, y):
+        return (half_w + x) * scale, (half_h + y) * scale
+
+    def poly(points, fill, edge=None, width=1):
+        points = [at(*point) for point in points]
+        pygame.draw.polygon(layer, fill, points)
+        if edge:
+            pygame.draw.polygon(layer, edge, points, width * scale)
+
+    def line(start, end, color, width=1):
+        pygame.draw.line(layer, color, at(*start), at(*end), width * scale)
+
+    steel, dark, light = (74, 56, 108), (26, 18, 44), (140, 118, 184)
+    trim = shade(PINK, 0.6 if hurt else 1.0)
+    # arms out to the rotor housings
+    for side in (-1, 1):
+        poly([(side * 12, -4), (side * 28, -7), (side * 28, -3), (side * 12, 3)], steel, dark)
+        line((side * 14, -3), (side * 26, -6), light)
+        poly([(side * 26, -8), (side * 34, -8), (side * 33, 0), (side * 27, 0)], steel, trim)
+        line((side * 30, -8), (side * 30, -11), light)
+    # the pod
+    pod = [(-17, -3), (-11, -11), (11, -11), (17, -3), (15, 6), (8, 11), (-8, 11), (-15, 6)]
+    poly(pod, steel, dark, 2)
+    poly([(-11, -11), (11, -11), (14, -6), (-14, -6)], light)          # a lit top plate
+    poly([(-15, 6), (15, 6), (8, 11), (-8, 11)], dark)                 # its shadowed belly
+    for x in (-5, -2, 1, 4):
+        line((x, 8), (x + 1, 10), trim)                                  # cooling vents
+    line((-17, -3), (-11, -11), trim)
+    line((17, -3), (11, -11), trim)
+    pygame.draw.circle(layer, dark, at(0, 0), 9 * scale)               # the eye socket
+    pygame.draw.circle(layer, trim, at(0, 0), 9 * scale, scale)
+    # its antenna
+    line((5, -11), (7, -17), light)
+    if hurt:                           # a cracked, scorched side panel
+        poly([(-17, -3), (-12, -5), (-14, 2), (-15, 6)], dark)
+        for points in (((-12, -9), (-9, -5), (-11, -1), (-8, 3)), ((-9, -5), (-5, -7))):
+            for a, z in zip(points, points[1:]):
+                line(a, z, (8, 2, 18), 2)
+                line(a, z, ORANGE)
+    body = pygame.transform.smoothscale(layer, (half_w * 2, half_h * 2))
+    _drone_cache[hurt] = body
+    return body
+
+
 # ================================================================ classes ===
 class Block:
     def __init__(self, kind, col, row):
@@ -2358,38 +2413,63 @@ class Game:
                 pygame.draw.polygon(screen.surface, BG, chip)
 
     def draw_drone(self, b, target):
+        """A hovering gun drone: an armoured pod with a tracking eye, carried
+        by two rotors."""
         cx, cy = b.rect.center
         cy += math.sin(self.time * 3 + b.phase) * 3
         hurt = b.hp < b.max_hp
-        draw_glow((cx, cy), 40, shade(PINK, 0.45))
-        # wings
-        wing = shade(PINK, 0.5 if not hurt else 0.3)
-        screen.draw.filled_rect(Rect(cx - 32, cy - 3, 64, 6), wing)
-        screen.draw.filled_rect(Rect(cx - 34, cy - 9, 5, 18), PINK)
-        screen.draw.filled_rect(Rect(cx + 29, cy - 9, 5, 18), PINK)
-        # body
-        body = (55, 40, 80) if not b.flash else (220, 200, 255)
-        screen.draw.filled_circle((cx, cy), 14, body)
-        screen.draw.circle((cx, cy), 14, PINK)
-        # eye that tracks the orb
+        ready = 1 - b.charge / DRONE_CHARGE if b.charge > 0 else 0.0
+        tilt = math.sin(self.time * 1.7 + b.phase) * 1.5   # it rocks as it hovers
+        draw_glow((cx, cy), 42, shade(RED if ready else PINK, 0.35 + 0.6 * ready))
+
+        # the pod, drawn once for each look and reused
+        body = drone_body(hurt)
+        if b.flash:
+            body = body.copy()
+            body.fill((int(200 * b.flash),) * 3, special_flags=pygame.BLEND_RGB_ADD)
+        screen.surface.blit(body, (cx - body.get_width() / 2, cy - body.get_height() / 2))
+
+        # rotors: a blurred disc and a sweeping blade on each side
+        for side in (-1, 1):
+            rx, ry = cx + side * 30, cy - 9 + side * tilt
+            wobble = random.uniform(-1, 1) if hurt and side > 0 else 0
+            blur = Rect(rx - 11, ry - 2 + wobble, 22, 4)
+            pygame.draw.ellipse(screen.surface, shade(PINK, 0.45), blur)
+            spin = self.time * (31 if side > 0 else -29) + b.phase
+            for blade in (0, math.pi / 2):
+                reach = 11 * math.cos(spin + blade)
+                pygame.draw.line(screen.surface, (255, 190, 235),
+                                 (rx - reach, ry + wobble), (rx + reach, ry + wobble), 2)
+            screen.draw.filled_circle((rx, ry + wobble), 2, WHITE)
+
+        # the eye: a lens in a socket, tracking the orb
         ex, ey = 0.0, 0.0
         if target:
             dx, dy = target.x - cx, target.y - cy
             d = math.hypot(dx, dy) or 1
-            ex, ey = dx / d * 5, dy / d * 5
-        eye_color = RED if hurt else YELLOW
-        size = 6
-        if b.charge > 0:               # about to fire
-            ready = 1 - b.charge / DRONE_CHARGE
-            draw_glow((cx, cy), 40, shade(RED, round(0.5 + ready, 1)))
-            eye_color = RED
-            size = 6 + 3 * ready
-        screen.draw.filled_circle((cx + ex, cy + ey), size, eye_color)
-        screen.draw.filled_circle((cx + ex * 1.3, cy + ey * 1.3), 2, WHITE)
-        # antenna
-        screen.draw.line((cx, cy - 14), (cx, cy - 20), GREY)
+            ex, ey = dx / d * 3, dy / d * 3
+        iris = RED if hurt or ready else YELLOW
+        size = 5 + 2.5 * ready
+        screen.draw.filled_circle((cx + ex, cy + ey), size + 1.5, shade(iris, 0.35))
+        screen.draw.filled_circle((cx + ex, cy + ey), size, iris)
+        screen.draw.filled_circle((cx + ex * 1.2, cy + ey * 1.2), max(1.5, size * 0.4), BG)
+        screen.draw.filled_circle((cx + ex - 2, cy + ey - 2), 1.5, WHITE)
+        if ready:                      # sights closing in as it charges a shot
+            gap = 16 - 8 * ready
+            for angle in (0.8, 2.35, 3.9, 5.5):
+                px, py = cx + math.cos(angle) * gap, cy + math.sin(angle) * gap
+                pygame.draw.line(screen.surface, RED, (px, py),
+                                 (px + math.cos(angle) * 4, py + math.sin(angle) * 4), 2)
+
+        # a blinking light on its antenna, and sparks once it's damaged
         blink = PINK if int(self.time * 3 + b.phase) % 2 else WHITE
-        screen.draw.filled_circle((cx, cy - 21), 2, blink)
+        screen.draw.filled_circle((cx + 7, cy - 17), 2, blink)
+        if hurt and random.random() < 0.25:
+            sx, sy = cx + random.uniform(-14, 14), cy + random.uniform(-6, 8)
+            for _ in range(3):
+                angle = random.uniform(0, math.tau)
+                pygame.draw.line(screen.surface, random.choice((YELLOW, ORANGE, WHITE)), (sx, sy),
+                                 (sx + math.cos(angle) * 4, sy + math.sin(angle) * 4))
 
     def draw_eye(self, b, target):
         """A huge winged eye, with shards of broken space circling it."""
