@@ -140,7 +140,7 @@ BORAX_HP = 12
 BORAX_POINTS = 600
 BORAX_R = 48
 BORAX_SPEED = (120, 140, 160)     # one for each phase
-BORAX_TURN = 5.0                  # how fast it turns to face where it's going
+BORAX_SPIN = (1.0, 1.15, 1.3)     # how fast it spins, in radians a second
 BORAX_WEAK = math.radians(90)     # half the width of the weak spot
 BORAX_BACK_DAMAGE = 1             # damage from the hit that stuns it
 BORAX_STUN_DAMAGE = 3             # each hit on it counts this many times
@@ -739,7 +739,8 @@ class DreadBorax(Boss):
         """Back to the top of the stage, so it can't sit on the docked orb."""
         self.x, self.y = WIDTH / 2, 190.0
         self.direction = random.choice((-1, 1)) * random.uniform(0.5, 1.0) + math.pi / 2
-        self.facing = self.direction   # it turns smoothly, so this lags behind
+        self.facing = self.direction
+        self.spin = random.choice((-1, 1))      # which way it spins
         self.stun = 0.0
         self.rect.center = (int(self.x), int(self.y))
 
@@ -754,8 +755,9 @@ class DreadBorax(Boss):
         if self.stun > 0:
             self.stun = max(0.0, self.stun - dt)
             return
-        turn = (self.direction - self.facing + math.pi) % math.tau - math.pi
-        self.facing += clamp(turn, -BORAX_TURN * dt, BORAX_TURN * dt)
+        # it spins steadily whichever way it's going, so its back keeps coming
+        # round to face the paddle
+        self.facing = (self.facing + self.spin * BORAX_SPIN[self.stage] * dt) % math.tau
         distance = BORAX_SPEED[self.stage] * dt
         steps = max(1, math.ceil(distance / 4))
         for _ in range(steps):
