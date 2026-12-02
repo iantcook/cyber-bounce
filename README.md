@@ -101,8 +101,8 @@ a random direction.
 ## Music
 
 The music is composed by the game's own code each time it starts, so there are
-no music files. Calm electronic music plays in the sectors, and hard rock takes
-over for the boss fights. It needs NumPy, which Pygame Zero's sound effects use
+no music files. Calm electronic music plays in the sectors, and each boss has
+its own hard rock track. It needs NumPy, which Pygame Zero's sound effects use
 too.
 
 ## High score

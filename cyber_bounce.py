@@ -567,6 +567,7 @@ class Boss(Block):
     and the win check all treat it like any other drone."""
 
     name = ""
+    music = "eye"                      # which track plays during its fight
     weakness = 1                       # damage from each hit is multiplied by this
     attack_sets = ()                   # the attacks it picks from in each phase
 
@@ -664,6 +665,7 @@ def branching_cracks(rng, origins, inside, length):
 
 class EyeOfChaos(Boss):
     name = "EYE OF CHAOS"
+    music = "eye"
     attack_sets = BOSS_ATTACKS
 
     def __init__(self):
@@ -723,6 +725,7 @@ class EyeOfChaos(Boss):
 
 class DreadBorax(Boss):
     name = "DREAD BORAX"
+    music = "borax"
 
     def __init__(self):
         super().__init__(BORAX_HP, BORAX_POINTS,
@@ -863,6 +866,7 @@ class DreadBorax(Boss):
 
 class Mechanoth(Boss):
     name = "MECHANOTH"
+    music = "mechanoth"
     weakness = MECH_JUMP_DAMAGE        # it can only be hurt while it's jumping
     attack_sets = MECH_ATTACKS
 
@@ -988,15 +992,16 @@ class Capsule:
 
 
 # ================================================================== music ===
-# Both tracks are composed in code when the game starts, so there are no music
-# files: calm electronic music for the sectors, and hard rock for the bosses.
-MUSIC_VOLUME = 0.35               # 0 is silent, 1 is as loud as the effects
+# The tracks are composed in code when the game starts, so there are no music
+# files: calm electronic music for the sectors, and hard rock for each boss.
+MUSIC_VOLUME = 0.55               # 0 is silent, 1 is as loud as the effects
 MUSIC_FADE = 1.2                  # seconds to fade from one track to the other
 
 
 def compose_music(rate):
-    """Return {"calm": samples, "boss": samples}, each a seamless loop of
-    floats from -1 to 1, with one column per stereo side."""
+    """Return {"calm": samples, "borax": samples, ...}: a seamless loop for the
+    sectors and one for each boss, as floats from -1 to 1, with one column per
+    stereo side."""
     rng = np.random.default_rng(7)     # the same music every time
     cache = {}
 
@@ -1137,7 +1142,7 @@ def compose_music(rate):
     calm.buffer += pad * duck[:, None]
     calm.echo(beat * 0.75, 0.3, 4)
 
-    # ---- boss: E minor hard rock, 160 beats a minute, 16 bars
+    # ---- Eye Of Chaos: E minor hard rock, 160 beats a minute, 16 bars
     beat = 60 / 160
     sixteenth = beat / 4
     bar = beat * 4
@@ -1196,7 +1201,135 @@ def compose_music(rate):
                 boss.add(start + half * seconds, np.tanh(lead * 2)
                          * envelope(seconds, attack=0.03, release=0.05), 0.06, 0.2)
     boss.echo(beat * 0.5, 0.18, 2, pan=0.2)
-    return {"calm": calm.loop(), "boss": boss.loop()}
+
+    def power_chord(track, at, root, seconds, muted, volume=0.3, spread=0.7):
+        """A distorted power chord, double-tracked left and right."""
+        shape = (envelope(seconds, decay=0.06, release=0.01) if muted
+                 else envelope(seconds, attack=0.004, release=0.03))
+        for detune, pan in ((0.004, -spread), (-0.004, spread)):
+            chord = sum(tone(hz(note), seconds, 6 if muted else 18, 1, detune)
+                        for note in (root, root + 7, root + 12))
+            track.add(at, np.tanh(chord * (3.0 if muted else 5.0)) * shape, volume, pan)
+
+    def snare(seconds=0.25):
+        return (noise(seconds, False) * envelope(seconds, decay=0.06)
+                + np.sin(math.tau * 190 * times(seconds)) * envelope(seconds, decay=0.04))
+
+    # ---- Dread Borax: a bouncing D minor groove, 140 beats a minute, 16 bars
+    beat = 60 / 140
+    sixteenth = beat / 4
+    bar = beat * 4
+    borax = Track(bar * 16)
+    groove = [(0, 0, 3, False), (3, 0, 1, True), (4, 0, 1, True), (6, 3, 2, False),
+              (8, 0, 2, False), (10, 0, 1, True), (11, 5, 2, False), (13, 6, 1, False),
+              (14, 7, 2, False)]
+    lifts = [(0, 8, 6, False), (6, 0, 1, True), (7, 0, 1, True), (8, 10, 6, False),
+             (14, 0, 1, True), (15, 0, 1, True)]
+    stomp = [(0, 0, 4, False), (8, 3, 4, False), (12, 8, 2, False), (14, 7, 2, False)]
+    lick = [62, 65, 67, 69, 72, 69, 67, 65]
+    for b in range(16):
+        start = b * bar
+        riff = groove if b < 4 or 8 <= b < 12 else lifts if b < 8 else stomp
+        for step, shift, steps, muted in riff:
+            power_chord(borax, start + step * sixteenth, 38 + shift, steps * sixteenth, muted)
+        for k in range(8):             # a bass that bounces between octaves
+            root = 38 + riff[0][1] if riff is not stomp else 38
+            note = root + (12 if k % 2 else 0)
+            borax.add(start + k * beat / 2, tone(hz(note), beat / 2, 6, 1.2)
+                      * envelope(beat / 2, decay=0.25, release=0.02), 0.16)
+        if b % 4 == 0:
+            borax.add(start, noise(1.6) * envelope(1.6, decay=0.5), 0.14)
+        half_time = b >= 12
+        for step in range(16):
+            at = start + step * sixteenth
+            if step in ((0, 10) if half_time else (0, 6, 8)):
+                borax.add(at, kick(0.2, 1.0), 0.32)
+            if step == (8 if half_time else 4) or (not half_time and step == 12):
+                borax.add(at, snare(), 0.45)
+            if step % 2 == 0:
+                borax.add(at, noise(0.05) * envelope(0.05, decay=0.012), 0.09, 0.4)
+            if 8 <= b < 12 and step % 4 == 0:     # cowbell
+                bell = (np.sin(math.tau * 560 * times(0.15)) + np.sin(math.tau * 845 * times(0.15)))
+                borax.add(at, bell * envelope(0.15, decay=0.05), 0.07, -0.3)
+        if 8 <= b < 12:                # a bouncy lead lick over the groove
+            for k, note in enumerate(lick):
+                seconds = beat / 2
+                lead = sum(np.sin(math.tau * hz(note) * n * times(seconds)) / n for n in range(1, 6))
+                borax.add(start + k * seconds, np.tanh(lead * 2.5)
+                          * envelope(seconds, attack=0.005, decay=0.3, release=0.03), 0.07, 0.25)
+        if b == 15:                    # a tom fill back into the loop
+            for step in range(8, 16):
+                pitch = 160 - step * 6
+                tom = np.sin(math.tau * pitch * times(0.2)) * envelope(0.2, decay=0.08)
+                borax.add(start + step * sixteenth, tom, 0.35, (step - 12) * 0.1)
+    borax.echo(beat * 0.75, 0.15, 2, pan=0.2)
+
+    # ---- Mechanoth: a creeping B minor riff, 150 beats a minute, 16 bars
+    beat = 60 / 150
+    sixteenth = beat / 4
+    bar = beat * 4
+    mech = Track(bar * 16)
+
+    def bell(seconds=0.3):
+        """A ride cymbal's bell: two clashing partials."""
+        t = times(seconds)
+        return (np.sin(math.tau * 820 * t) + 0.6 * np.sin(math.tau * 1290 * t)) * envelope(seconds, decay=0.12)
+
+    for b in range(16):
+        start = b * bar
+        breakdown = b >= 12
+        if b < 4 or 8 <= b < 12:
+            # groups of three sixteenths against the beat: it lurches like a spider
+            for step in range(0, 16, 3):
+                power_chord(mech, start + step * sixteenth, 35, sixteenth * (3 if step == 0 else 1),
+                            step != 0, 0.3 if step == 0 else 0.24, 0.8)
+                mech.add(start + step * sixteenth, kick(0.18, 1.0), 0.32)
+            if b % 2 == 1:             # creeping up a semitone at a time
+                for k, shift in enumerate((1, 2)):
+                    power_chord(mech, start + (14 + k) * sixteenth, 35 + shift, sixteenth, False, 0.26, 0.8)
+        elif not breakdown:
+            # slow, creeping chords: B, C, B, then F, a tritone away
+            shift = (0, 1, 0, 6)[b - 4]
+            power_chord(mech, start, 35 + shift, beat * 2, False, 0.3, 0.8)
+            for step in range(8, 16):
+                power_chord(mech, start + step * sixteenth, 35, sixteenth, True, 0.22, 0.8)
+            for step in (0, 6, 8, 10, 12, 14):
+                mech.add(start + step * sixteenth, kick(0.18, 1.0), 0.3)
+        else:
+            # a heavy half-time breakdown with mechanical stops
+            for step, muted, length in ((0, False, 3), (3, True, 1), (6, False, 3), (10, False, 2)):
+                power_chord(mech, start + step * sixteenth, 35 if b < 15 else 36,
+                            sixteenth * length, muted, 0.32, 0.8)
+                mech.add(start + step * sixteenth, kick(0.2, 1.0), 0.34)
+        bass_root = 35 if not (4 <= b < 8) else 35 + (0, 1, 0, 6)[b - 4]
+        mech.add(start, tone(hz(bass_root), bar, 6, 1.2)
+                 * envelope(bar, attack=0.01, decay=1.2, release=0.05), 0.14)
+        for step in ((8,) if breakdown else (4, 12)):
+            mech.add(start + step * sixteenth, snare(0.3), 0.5)
+        for k in range(4):             # the ride's bell on every beat
+            mech.add(start + k * beat, bell(), 0.05 if breakdown and k % 2 else 0.08, 0.35)
+        if 4 <= b < 12:
+            # skittering legs: quick staccato notes a semitone and a tritone apart
+            legs = (83, 84, 77, 83, 89, 84)
+            for k in range(24):
+                note = legs[k % 6] - (12 if b >= 8 else 0)
+                seconds = beat / 6
+                pluck = tone(hz(note), seconds, 4, 1.3) * envelope(seconds, decay=0.03, release=0.005)
+                mech.add(start + k * seconds, pluck, 0.06, -0.6 if k % 2 else 0.6)
+        if b == 11:                    # a falling servo into the breakdown
+            t = times(bar)
+            whine = np.sin(math.tau * np.cumsum(1400 * 0.15 ** (t / bar)) / rate)
+            mech.add(start, whine * envelope(bar, attack=0.3, release=0.05), 0.05, -0.2)
+        if b == 15:                    # and a rising one back to the start
+            t = times(bar)
+            whine = np.sin(math.tau * np.cumsum(180 * 7 ** (t / bar)) / rate)
+            mech.add(start, whine * envelope(bar, attack=0.3, release=0.05), 0.05, 0.2)
+        if b % 4 == 0:
+            mech.add(start, noise(1.6) * envelope(1.6, decay=0.5), 0.13)
+    mech.echo(beat * 0.75, 0.15, 2, pan=0.3)
+
+    return {"calm": calm.loop(), "borax": borax.loop(), "mechanoth": mech.loop(),
+            "eye": boss.loop()}
 
 
 class Music:
@@ -1208,7 +1341,7 @@ class Music:
         self.sounds = None
         self.thread = None
         self.channels = {}
-        self.levels = {"calm": 0.0, "boss": 0.0}
+        self.levels = {}
 
     def compose(self, rate, stereo):
         try:
@@ -1238,9 +1371,10 @@ class Music:
         if not self.sounds:
             return
         if not self.channels:
-            pygame.mixer.set_reserved(2)          # keep the effects off them
-            self.channels = {"calm": pygame.mixer.Channel(0),
-                             "boss": pygame.mixer.Channel(1)}
+            pygame.mixer.set_reserved(len(self.sounds))   # keep the effects off them
+            self.channels = {name: pygame.mixer.Channel(k)
+                             for k, name in enumerate(self.sounds)}
+            self.levels = {name: 0.0 for name in self.sounds}
         loudness = MUSIC_VOLUME * (0.4 if quiet else 1.0) if self.on else 0.0
         for name, channel in self.channels.items():
             target = loudness if name == track else 0.0
@@ -1399,7 +1533,7 @@ class Game:
     def update(self, dt):
         self.time += dt
         fighting = self.boss is not None and self.state in ("play", "paused")
-        self.music.update(dt, "boss" if fighting else "calm", self.state == "paused")
+        self.music.update(dt, self.boss.music if fighting else "calm", self.state == "paused")
         for star in self.stars:
             star[1] += star[2] * 18 * dt
             if star[1] > HEIGHT:
