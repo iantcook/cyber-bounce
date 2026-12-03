@@ -3132,23 +3132,77 @@ class Game:
     def draw_bolts(self):
         self.draw_warp()
         for bolt in self.bolts:
-            pos = (bolt["x"], bolt["y"])
             if bolt["kind"] == "seeker":
-                draw_glow(pos, 34, ORANGE)
-                screen.draw.filled_circle(pos, SEEKER_R, (70, 20, 20))
-                screen.draw.circle(pos, SEEKER_R, ORANGE)
-                for k in range(4):
-                    a = self.time * 5 + k * math.tau / 4
-                    screen.draw.line((pos[0] + math.cos(a) * 6, pos[1] + math.sin(a) * 6),
-                                     (pos[0] + math.cos(a) * 17, pos[1] + math.sin(a) * 17), ORANGE)
-                screen.draw.filled_circle(pos, 4, YELLOW)
-                continue
-            small = bolt["kind"] == "drone"
-            color, size = (PINK, 4) if small else (RED, 5)
-            tail = (pos[0] - bolt["vx"] * 0.07, pos[1] - bolt["vy"] * 0.07)
-            draw_glow(pos, 18 if small else 24, color)
-            pygame.draw.line(screen.surface, color, tail, pos, size)
-            screen.draw.filled_circle(pos, size, WHITE)
+                self.draw_seeker(bolt)
+            else:
+                self.draw_shard(bolt)
+
+    def draw_shard(self, bolt):
+        """A plasma shard: a glowing diamond pointing where it's going, with a
+        streak tapering away behind it."""
+        x, y = bolt["x"], bolt["y"]
+        speed = math.hypot(bolt["vx"], bolt["vy"]) or 1
+        dx, dy = bolt["vx"] / speed, bolt["vy"] / speed       # forwards
+        nx, ny = -dy, dx                                       # sideways
+        small = bolt["kind"] == "drone"
+        color, hot = (PINK, (255, 170, 230)) if small else (RED, (255, 180, 120))
+        size = 0.8 if small else 1.0
+        flicker = random.uniform(0.85, 1.15)
+        draw_glow((x, y), 22 if small else 30, color)
+        # the streak: a long tapering flare behind it, brighter at the middle
+        for length, width, tone in ((44, 5, shade(color, 0.55)), (32, 2.5, shade(hot, 0.8))):
+            length *= size
+            width *= size
+            pygame.draw.polygon(screen.surface, tone, [
+                (x + nx * width, y + ny * width),
+                (x - dx * length, y - dy * length),
+                (x - nx * width, y - ny * width)])
+        # the shard itself, in three layers from the rim to a white-hot core
+        for length, width, tone in ((19, 8, shade(color, 0.95)), (14, 5, hot), (9, 2.5, WHITE)):
+            length *= size * flicker
+            width *= size
+            pygame.draw.polygon(screen.surface, tone, [
+                (x + dx * length * 0.6, y + dy * length * 0.6),
+                (x + nx * width, y + ny * width),
+                (x - dx * length, y - dy * length),
+                (x - nx * width, y - ny * width)])
+
+    def draw_seeker(self, bolt):
+        """A homing mine: a spiked, spinning shell around a hot core, with a
+        smoky trail. It blinks faster as it closes on the paddle."""
+        x, y = bolt["x"], bolt["y"]
+        trail = bolt.setdefault("trail", [])
+        if self.state == "play":
+            trail.insert(0, (x + random.uniform(-2, 2), y + random.uniform(-2, 2)))
+            del trail[10:]
+        for k, (tx, ty) in enumerate(trail[1:], 1):
+            pygame.draw.circle(screen.surface, shade(ORANGE, 0.55 - k * 0.05), (tx, ty),
+                               max(1, SEEKER_R * 0.55 - k * 0.6))
+        near = clamp(1 - (PADDLE_Y - y) / 400, 0, 1)
+        blink = math.sin(self.time * (8 + 22 * near)) > 0
+        draw_glow((x, y), 38, shade(RED if blink else ORANGE, 0.9))
+        spin = self.time * 4
+        # spikes
+        for k in range(8):
+            a = spin + k * math.tau / 8
+            reach = SEEKER_R + (7 if k % 2 else 4)
+            ca, sa = math.cos(a), math.sin(a)
+            pygame.draw.polygon(screen.surface, ORANGE if k % 2 else shade(ORANGE, 0.7), [
+                (x + ca * reach, y + sa * reach),
+                (x + ca * (SEEKER_R - 2) - sa * 3, y + sa * (SEEKER_R - 2) + ca * 3),
+                (x + ca * (SEEKER_R - 2) + sa * 3, y + sa * (SEEKER_R - 2) - ca * 3)])
+        # an armoured shell with vents, turning the other way
+        shell = [(x + math.cos(-spin * 0.6 + k * math.tau / 6) * SEEKER_R,
+                  y + math.sin(-spin * 0.6 + k * math.tau / 6) * SEEKER_R) for k in range(6)]
+        pygame.draw.polygon(screen.surface, (70, 24, 20), shell)
+        pygame.draw.polygon(screen.surface, ORANGE, shell, 2)
+        for px, py in shell[::2]:
+            pygame.draw.line(screen.surface, shade(ORANGE, 0.6), (px, py),
+                             (x + (px - x) * 0.55, y + (py - y) * 0.55), 2)
+        core = 5 + 1.5 * math.sin(self.time * 10)
+        screen.draw.filled_circle((x, y), core + 2, RED if blink else ORANGE)
+        screen.draw.filled_circle((x, y), core, YELLOW)
+        screen.draw.filled_circle((x, y), core * 0.45, WHITE)
 
     def draw_aim(self):
         ball = next((b for b in self.balls if b.attached), None)
