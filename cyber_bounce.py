@@ -106,7 +106,7 @@ DRONE_JAM_TIME = 2.0
 GRAVITY = 700                     # upward pull, in pixels per second squared
 GRAVITY_TIME = 10.0
 
-# Eye Of Chaos: the boss of the last sector. It sweeps from side to side, speeds
+# The Eye Of Chaos: the boss of the last sector. It sweeps from side to side, speeds
 # up and fires more as it loses health, and its bolts jam (shrink) the paddle.
 BOSS_HP = 40
 BOSS_POINTS = 1000
@@ -383,7 +383,7 @@ LEVELS = [
         ],
     },
     {
-        "name": "SECTOR 18 // EYE OF CHAOS",
+        "name": "SECTOR 18 // THE EYE OF CHAOS",
         "boss": "eye",
         "map": [
             "............",
@@ -723,7 +723,7 @@ def branching_cracks(rng, origins, inside, length):
 
 
 class EyeOfChaos(Boss):
-    name = "EYE OF CHAOS"
+    name = "THE EYE OF CHAOS"
     music = "eye"
     attack_sets = BOSS_ATTACKS
 
@@ -1239,7 +1239,7 @@ def compose_music(rate):
     calm.buffer += pad * duck[:, None]
     calm.echo(beat * 0.75, 0.3, 4)
 
-    # ---- Eye Of Chaos: E minor hard rock, 160 beats a minute, 16 bars
+    # ---- The Eye Of Chaos: E minor hard rock, 160 beats a minute, 16 bars
     beat = 60 / 160
     sixteenth = beat / 4
     bar = beat * 4
