@@ -2472,9 +2472,7 @@ class Game:
                                  (sx + math.cos(angle) * 4, sy + math.sin(angle) * 4))
 
     def draw_eye(self, b, target):
-        """A colossal war machine built around one camera eye: riveted armour,
-        antenna horns, armoured wings and segmented cable arms with claws,
-        in front of a crackling hex-field."""
+        """A huge winged eye, with shards of broken space circling it."""
         r = b.rect
         cx, cy = r.center
         hot = (PINK, ORANGE, RED)[b.stage]
@@ -2483,7 +2481,7 @@ class Game:
         warping = bool(self.warp)
         glare = PURPLE if warping else RED if ready else hot
         spin = self.time * (0.5 + 0.35 * b.stage)
-        half_w, half_h, scale = 330, 150, 2
+        half_w, half_h, scale = 170, 100, 2
         layer = pygame.Surface((half_w * 2 * scale, half_h * 2 * scale), pygame.SRCALPHA)
 
         def tint(color, amount=1.0):
@@ -2505,189 +2503,47 @@ class Game:
             pygame.draw.circle(layer, color, at(x, y), radius * scale, int(width * scale))
 
         def line(start, end, color, width):
-            pygame.draw.line(layer, color, at(*start), at(*end), max(1, int(width * scale)))
+            pygame.draw.line(layer, color, at(*start), at(*end), int(width * scale))
+
+        dark, steel, light = (18, 12, 34), (66, 52, 102), (150, 132, 190)
+        blink = int(self.time * 4) % 2
 
         def lerp(a, c, t):
             return a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t
-
-        dark, steel, light = (16, 12, 30), (70, 64, 104), (178, 172, 214)
         outline = tint(hot, 0.85)
-        blink = int(self.time * 4) % 2
 
-        # ---- armoured wings: struts from a hydraulic arm, plated between
-        beat = math.sin(self.time * (1.6 + 0.4 * b.stage))
-        for side in (-1, 1):
-            def wing(x, y):            # the far parts flex as it beats
-                lift = beat * 12 * (x / 300) ** 1.5
-                return side * x * (1 - 0.03 * beat), y - lift
-            shoulder, root = wing(56, -22), wing(78, 30)
-            wrist = wing(168, -70)
-            tips = [wing(*q) for q in ((318, -64), (316, 4), (262, 58), (178, 62))]
-            # plates: one fan of panels between each pair of struts
-            fans = [(shoulder, wrist, tips[0])] + list(zip([wrist] * 3, tips, tips[1:])) + [(wrist, tips[3], root)]
-            for k, (a, c, e) in enumerate(fans):
-                for n in range(3):     # each fan is three overlapping vanes
-                    t0, t1 = n / 3, (n + 1) / 3 + 0.04
-                    vane = [a, lerp(c, e, t0), lerp(c, e, min(1, t1))]
-                    poly(vane, tint(steel, 0.75 + 0.12 * ((k + n) % 2)), tint(dark))
-                    p0, p1 = lerp(a, lerp(c, e, t0), 0.45), lerp(a, lerp(c, e, t0), 0.95)
-                    line(p0, p1, tint(light, 0.35), 1)
-                line(c, e, tint(dark), 2)                       # its trailing edge, lit
-                line(c, e, tint(hot, 0.45 + 0.35 * pulse), 1)
-            if b.stage:                # blown-out plates, sparking, once it's been hurt
-                for k, (fx, fy, wide, tall) in enumerate(((262, -44, 15, 12), (286, -22, 9, 8))[:b.stage]):
-                    hx, hy = wing(fx, fy)
-                    hole = [(hx + math.cos(a) * wide * (0.7 + 0.35 * (n % 2)) * side,
-                             hy + math.sin(a) * tall * (0.7 + 0.35 * (n % 2)))
-                            for n, a in ((n, n * math.tau / 12) for n in range(12))]
-                    poly(hole, tint(hot, 0.5), tint(hot, 0.5), 3)
-                    poly(hole, (4, 2, 10), tint(hot, 1.1), 1)
-                    for w in range(3):  # torn wiring hanging in the gap
-                        wx = hx + side * (w - 1) * wide * 0.4
-                        line((wx, hy - tall * 0.6), (wx + side * 2, hy + tall * 0.2 + w * 2),
-                             (CYAN, YELLOW, hot)[w], 1)
-            # the struts, with a piston driving the main arm
-            line(shoulder, wrist, tint(dark), 12)
-            line(shoulder, wrist, tint(steel, 1.3), 9)
-            line(lerp(shoulder, wrist, 0.1), lerp(shoulder, wrist, 0.9), tint(light, 0.8), 2)
-            elbow = lerp(shoulder, wrist, 0.55)
-            line(root, elbow, tint(dark), 6)                    # the piston
-            line(root, lerp(root, elbow, 0.55), tint(steel, 1.1), 4)
-            line(lerp(root, elbow, 0.5), elbow, tint(light, 0.95), 2)
-            for q in tips:
-                line(wrist, q, tint(dark), 6)
-                line(wrist, q, tint(steel, 1.25), 4)
-                line(wrist, q, tint(light, 0.6), 1)
-                disc(*q, 4, tint(dark))                         # a thruster at each tip
-                disc(*q, 2.5, tint(hot, pulse))
-            for x, y in (wrist, shoulder):                     # geared joints
-                for k in range(8):
-                    a = spin * side + k * math.tau / 8
-                    poly([(x + math.cos(a - 0.2) * 7, y + math.sin(a - 0.2) * 7),
-                          (x + math.cos(a - 0.15) * 10, y + math.sin(a - 0.15) * 10),
-                          (x + math.cos(a + 0.15) * 10, y + math.sin(a + 0.15) * 10),
-                          (x + math.cos(a + 0.2) * 7, y + math.sin(a + 0.2) * 7)], tint(steel, 1.2))
-                disc(x, y, 8, tint(steel, 1.1), 0)
-                disc(x, y, 8, tint(dark), 1.5)
-                disc(x, y, 3, tint(hot, pulse))
-            # a blade fixed to the wrist
-            poly([(wrist[0] - side * 4, wrist[1] - 6), (wrist[0] + side * 5, wrist[1] - 6),
-                  (wrist[0] + side * 12, wrist[1] - 22), (wrist[0] + side * 1, wrist[1] - 15)],
-                 tint(light, 0.9), tint(dark))
+        # ---- shards circling it: half of each lap is behind the hull
+        shards = []
+        for k in range(8 + 2 * b.stage):
+            angle = spin + k * math.tau / (8 + 2 * b.stage)
+            wobble = math.sin(self.time * 2 + k * 1.7) * 5
+            shards.append((math.cos(angle) * 132, math.sin(angle) * 52 + wobble,
+                           math.sin(angle), self.time * 2 + k))
 
-        # ---- a hex-field crackling behind it, wider as it gets angrier
-        rift = []
-        width, height = 140 + 8 * b.stage, 54 + 5 * b.stage
-        for k in range(40):
-            a = k * math.tau / 40
-            rift.append((math.cos(a) * width, math.copysign(abs(math.sin(a)) ** 0.8, math.sin(a)) * height))
-        for grow, amount in ((1.0, 0.1), (0.8, 0.16), (0.6, 0.24)):
-            pygame.draw.polygon(layer, shade(hot, amount * (0.8 + 0.2 * pulse)),
-                                [at(x * grow, y * grow) for x, y in rift])
-        size = 9
-        for row in range(-6, 7):
-            for col in range(-9, 10):
-                x = col * size * 1.73 + (row % 2) * size * 0.87
-                y = row * size * 1.5
-                if (x / width) ** 2 + (y / height) ** 2 > 0.8:
+        def draw_shards(front):
+            for x, y, depth, turn in shards:
+                if (depth > 0) != front:
                     continue
-                lit = 0.25 + 0.3 * max(0.0, math.sin(self.time * 3 - math.hypot(x, y) * 0.05))
-                hexagon = [(x + math.cos(k * math.pi / 3 + math.pi / 6) * size * 0.9,
-                            y + math.sin(k * math.pi / 3 + math.pi / 6) * size * 0.9) for k in range(6)]
-                pygame.draw.polygon(layer, tint(hot, lit), [at(*q) for q in hexagon], scale)
-        pygame.draw.polygon(layer, tint(hot, 0.3 + 0.2 * pulse), [at(*q) for q in rift], 3 * scale)
-        pygame.draw.polygon(layer, tint(hot, 0.95), [at(*q) for q in rift], scale)
-
-        # ---- a tilted track ring turning around it, carrying sensor pods
-        rings = []
-        for radius, squash, tilt, speed in ((128, 0.3, -0.18, 1.0),):
-            ct, st = math.cos(tilt), math.sin(tilt)
-            points = []
-            for k in range(49):
-                t = k * math.tau / 48
-                x, y = math.cos(t) * radius, math.sin(t) * radius * squash
-                points.append((x * ct - y * st, x * st + y * ct, math.sin(t)))
-            marks = []
-            for k in range(6):
-                t = spin * speed + k * math.tau / 6
-                x, y = math.cos(t) * radius, math.sin(t) * radius * squash
-                marks.append((x * ct - y * st, x * st + y * ct, math.sin(t)))
-            rings.append((points, marks))
-
-        def draw_rings(front):
-            for points, marks in rings:
-                for k, ((x0, y0, d0), (x1, y1, d1)) in enumerate(zip(points, points[1:])):
-                    if (d0 + d1 > 0) == front:
-                        line((x0, y0), (x1, y1), tint(dark), 5)
-                        line((x0, y0), (x1, y1), tint(steel, 1.0 + 0.3 * (d0 + d1) / 2), 3)
-                        if k % 2:
-                            disc(x0, y0, 0.8, tint(light, 0.8))
-                for x, y, depth in marks:
-                    if (depth > 0) == front:
-                        size = 4.5 + 1.5 * depth
-                        poly([(x - size, y - size * 0.6), (x + size, y - size * 0.6),
-                              (x + size, y + size * 0.6), (x - size, y + size * 0.6)],
-                             tint(steel, 1.2 + 0.2 * depth), tint(dark))
-                        disc(x, y, size * 0.4, tint(glare, 0.6 + 0.4 * pulse))
+                size = 5.5 + 2.5 * depth
+                points = [(x + math.cos(turn + a) * size * stretch, y + math.sin(turn + a) * size * stretch)
+                          for a, stretch in ((0, 1.6), (1.9, 0.8), (math.pi, 1.2), (4.5, 0.7))]
+                poly(points, tint(steel, 0.9 + 0.3 * depth), tint(hot, 0.65 + 0.35 * depth))
 
         for radius, strength in ((150, 0.3), (110, 0.45)):
             draw_glow((cx, cy), radius, shade(hot, round(strength * pulse, 1)))
-        draw_rings(False)
+        draw_shards(False)
 
-        # ---- cable arms: segmented, with clawed grabbers at their ends
-        length = 124 + 16 * b.stage
+        # ---- wings: rows of blades spreading from the eye
+        flap = math.sin(self.time * 2.4) * 2
         for side in (-1, 1):
-            for n, (bx, by, heading, curl) in enumerate(((94, -12, -0.85, 2.0), (98, 4, -0.15, 0.9), (80, 26, 0.55, -0.7))):
-                chain = []
-                x, y = bx, by
-                steps = 16
-                for k in range(steps + 1):
-                    t = k / steps
-                    chain.append((side * x, y, 9 * (1 - t) ** 0.7 + 2.5))
-                    angle = (heading + curl * t * t
-                             + math.sin(self.time * 2.4 - k * 0.45 + n * 2.1 + side) * 0.35 * t)
-                    x += math.cos(angle) * length / steps
-                    y += math.sin(angle) * length / steps
-                for extra, color in ((3, tint(dark)), (0, tint(steel, 0.9))):
-                    for (x0, y0, s0), (x1, y1, _) in zip(chain, chain[1:]):
-                        line((x0, y0), (x1, y1), color, s0 * 2 + extra)
-                        disc(x1, y1, (s0 * 2 + extra) / 2 - 0.5, color)
-                for k in range(1, steps):               # armoured segment collars
-                    (x0, y0, _), (x1, y1, size), (x2, y2, _) = chain[k - 1], chain[k], chain[k + 1]
-                    d = math.hypot(x2 - x0, y2 - y0) or 1
-                    dx, dy = (x2 - x0) / d, (y2 - y0) / d
-                    nx, ny = -dy, dx
-                    collar = size + 1.5
-                    poly([(x1 + nx * collar - dx * 2, y1 + ny * collar - dy * 2),
-                          (x1 + nx * collar + dx * 2, y1 + ny * collar + dy * 2),
-                          (x1 - nx * collar + dx * 2, y1 - ny * collar + dy * 2),
-                          (x1 - nx * collar - dx * 2, y1 - ny * collar - dy * 2)],
-                         tint(light, 0.75 - 0.25 * (k / steps)), tint(dark))
-                    if k % 4 == 2:     # a running light
-                        disc(x1, y1, 1.6, tint(hot, 0.5 + 0.5 * ((k // 4 + int(self.time * 6)) % 2)))
-                # a three-fingered grabber at the tip, clamping open and shut
-                (x0, y0, _), (x1, y1, _) = chain[-3], chain[-1]
-                d = math.hypot(x1 - x0, y1 - y0) or 1
-                dx, dy = (x1 - x0) / d, (y1 - y0) / d
-                grip = max(0.0, math.sin(self.time * 3.2 + n * 1.9 + side * 0.7)) ** 3
-                gape = 0.25 + 0.75 * grip + 0.4 * ready
-                disc(x1, y1, 7, tint(dark))
-                disc(x1, y1, 5.5, tint(steel, 1.3))
-                disc(x1 + dx * 3, y1 + dy * 3, 2.5 + 2 * gape, tint(hot, 0.6 + 0.4 * pulse))
-                for flip in (-1, 0, 1):
-                    spread = flip * (0.35 + 0.6 * gape)
-                    ca, sa = math.cos(spread), math.sin(spread)
-                    fx, fy = dx * ca - dy * sa, dx * sa + dy * ca          # this finger's direction
-                    gx, gy = -fy, fx
-                    bend = -flip * 0.9 if flip else 0.0
-
-                    def finger(f, s):
-                        return (x1 + fx * f + gx * (s + bend * f * f / 18),
-                                y1 + fy * f + gy * (s + bend * f * f / 18))
-                    poly([finger(3, -2.5), finger(12, -2), finger(19, 0), finger(12, 2), finger(3, 2.5)],
-                         tint(light, 0.95), tint(dark))
-                    disc(*finger(10, 0), 1.6, tint(dark))
-
+            for k, (inner, outer, top, tip) in enumerate((
+                    (30, 104, -32, -50), (34, 120, -14, -22), (34, 116, 6, 12), (30, 98, 24, 40))):
+                drift = flap * (k - 1.5) * 0.6
+                poly([(side * inner, top - 4), (side * (inner + 30), top - 9 + drift),
+                      (side * outer, tip + drift), (side * (inner + 34), top + 15 + drift),
+                      (side * inner, top + 16)], tint(light, 0.55), tint(dark))
+                line((side * (inner + 30), top - 7 + drift), (side * (outer - 3), tip + drift),
+                     tint(light, 0.95), 1.5)
         # ---- the hull: riveted armour plating. Its outline is where orbs bounce off.
         hull = b.hull()
         inner = []
@@ -2766,59 +2622,21 @@ class Game:
         pygame.draw.polygon(layer, outline, [at(*q) for q in hull], int(2 * scale))
         paths = self.draw_molten_cracks(b, layer, at, scale, tint, hot, (255, 240, 200), pulse)
 
-        # ---- antenna horns: banded masts with beacons on their tips
-        def horn(base, bend, tip, width, bands):
-            left, right = [], []
-            for k in range(13):
-                t = k / 12
-                x = (1 - t) ** 2 * base[0] + 2 * (1 - t) * t * bend[0] + t * t * tip[0]
-                y = (1 - t) ** 2 * base[1] + 2 * (1 - t) * t * bend[1] + t * t * tip[1]
-                tx = 2 * (1 - t) * (bend[0] - base[0]) + 2 * t * (tip[0] - bend[0])
-                ty = 2 * (1 - t) * (bend[1] - base[1]) + 2 * t * (tip[1] - bend[1])
-                d = math.hypot(tx, ty) or 1
-                half = width * (1 - 0.75 * t) / 2
-                left.append((x - ty / d * half, y + tx / d * half))
-                right.append((x + ty / d * half, y - tx / d * half))
-            poly(left + right[::-1], tint(steel, 1.0), tint(dark))
-            poly(left + [((l[0] + q[0]) / 2, (l[1] + q[1]) / 2) for l, q in zip(left, right)][::-1],
-                 tint(steel, 1.35))     # the lit side
-            for k in range(1, bands + 1):   # armoured bands round the mast
-                m = k * 11 // (bands + 1)
-                a, c = left[m], right[m]
-                ex, ey = (left[m + 1][0] - a[0]) * 0.6, (left[m + 1][1] - a[1]) * 0.6
-                poly([a, c, (c[0] + ex, c[1] + ey), (a[0] + ex, a[1] + ey)], tint(light, 0.8), tint(dark))
-            tip_x, tip_y = (left[-1][0] + right[-1][0]) / 2, (left[-1][1] + right[-1][1]) / 2
-            disc(tip_x, tip_y, 3.5, tint(dark))
-            disc(tip_x, tip_y, 2.5, tint(glare if blink or ready else hot, 0.5 + 0.5 * pulse))
-
-        for side in (-1, 1):
-            horn((side * 84, -22), (side * 118, -40), (side * 150, -26), 12, 3)
-            horn((side * 44, -32), (side * 60, -86), (side * 142, -66), 22, 5)
-
-        # ---- the great eye: a camera lens in a geared mount
-        disc(0, 0, 42, tint(dark))
-        for k in range(18):            # gear teeth turning round the mount
-            a = -spin * 1.2 + k * math.tau / 18
-            ca, sa = math.cos(a), math.sin(a)
-            poly([(ca * 38 - sa * 3.5, sa * 38 + ca * 3.5), (ca * 44 - sa * 2.5, sa * 44 + ca * 2.5),
-                  (ca * 44 + sa * 2.5, sa * 44 - ca * 2.5), (ca * 38 + sa * 3.5, sa * 38 - ca * 3.5)],
-                 tint(steel, 1.3), tint(dark))
-        disc(0, 0, 39, tint(steel, 1.4), 4)
-        for k in range(36):            # a focus ring with tick marks
-            a = spin * 0.8 + k * math.tau / 36
-            reach = 33 if k % 3 else 31
-            line((math.cos(a) * 36.5, math.sin(a) * 36.5), (math.cos(a) * reach, math.sin(a) * reach),
-                 tint(light if k % 3 else glare, 0.8), 1)
+        # ---- the great eye: a toothed ring turning around it
+        disc(0, 0, 40, tint(dark))
+        for k in range(14):
+            a = -spin * 1.2 + k * math.tau / 14
+            poly([(math.cos(a - 0.1) * 36, math.sin(a - 0.1) * 36), (math.cos(a + 0.1) * 36, math.sin(a + 0.1) * 36),
+                  (math.cos(a + 0.06) * 42, math.sin(a + 0.06) * 42), (math.cos(a - 0.06) * 42, math.sin(a - 0.06) * 42)],
+                 tint(light, 0.8))
+        disc(0, 0, 39, tint(steel), 4)
         disc(0, 0, 36, outline, 1.5)
-        for k in range(6):             # the white of the eye, bloodshot towards the rim
-            t = k / 5
-            disc(0, 0, 34.5 - k * 2.5, tint(tuple(int(a + (c - a) * t) for a, c in
-                                                   zip((70, 14, 40), (34, 10, 46)))))
-        for k in range(12):            # veins
+        disc(0, 0, 34.5, tint((40, 14, 44)))
+        for k in range(12):            # veins across the white of the eye
             a = k * math.tau / 12 + 0.2 * math.sin(k * 2.3)
             x0, y0 = math.cos(a) * 34, math.sin(a) * 34
             x1, y1 = math.cos(a + 0.18) * 27, math.sin(a + 0.18) * 27
-            line((x0, y0), (x1, y1), tint(hot, 0.55), 1)
+            line((x0, y0), (x1, y1), tint(hot, 0.5), 1)
             line((x1, y1), (math.cos(a - 0.05) * 21, math.sin(a - 0.05) * 21), tint(hot, 0.4), 1)
         ex = ey = 0.0                  # it watches the orb
         if target:
@@ -2828,43 +2646,36 @@ class Game:
         iris = 20 + 2 * ready
         for k in range(8):
             t = k / 7
-            color = tuple(int(a + (c - a) * t) for a, c in zip(shade(glare, 0.2), glare))
+            color = tuple(int(a + (c - a) * t) for a, c in zip(shade(glare, 0.25), glare))
             disc(ex, ey, iris * (1 - 0.6 * t), tint(color))
-        for k in range(28):            # fibres spiralling inside the iris
-            a = spin * 1.5 + k * math.tau / 28
-            near, far = (7, iris - 2) if k % 2 else (9, iris - 6)
+        for k in range(24):            # fibres turning inside the iris
+            a = spin * 1.5 + k * math.tau / 24
+            near, far = (8, iris - 2) if k % 2 else (10, iris - 5)
             line((ex + math.cos(a) * near, ey + math.sin(a) * near),
-                 (ex + math.cos(a + 0.35) * far, ey + math.sin(a + 0.35) * far),
-                 tint(YELLOW if k % 2 else WHITE, 0.4 + 0.3 * pulse), 1)
-        disc(ex, ey, iris - 1, tint(glare, 0.6), 1)
+                 (ex + math.cos(a + 0.22) * far, ey + math.sin(a + 0.22) * far),
+                 tint(YELLOW if k % 2 else WHITE, 0.45 + 0.25 * pulse), 1)
         disc(ex, ey, iris, tint(dark), 2)
         # a slit pupil, which opens wide before it attacks
         wide = 3.5 + 6 * ready + (3 if warping else 0)
-        slit = [(ex + math.copysign(abs(math.sin(a)) ** 1.6, math.sin(a)) * wide, ey - math.cos(a) * 16)
+        slit = [(ex + math.copysign(abs(math.sin(a)) ** 1.6, math.sin(a)) * wide, ey - math.cos(a) * 15)
                 for a in (k * math.tau / 24 for k in range(24))]
         poly(slit, (6, 2, 12), tint(YELLOW, pulse), 1)
         disc(ex - 7, ey - 8, 3.5, WHITE)
         disc(ex + 6, ey + 8, 1.8, tint(WHITE, 0.8))
-        # blast shutters: they snap shut, close in when it's angry, and open to attack
-        shut = max(0.0, 1 - abs((self.time % 4.6) - 0.12) / 0.12)
-        opened = clamp(0.8 - 0.12 * b.stage + 0.3 * ready - shut * (1 - ready), 0.04, 1.0)
+        # armoured eyelids: it blinks, narrows when angry, and opens to attack
+        blink = max(0.0, 1 - abs((self.time % 4.6) - 0.12) / 0.12)
+        opened = clamp(0.8 - 0.12 * b.stage + 0.3 * ready - blink * (1 - ready), 0.04, 1.0)
         for up in (-1, 1):
             rim, edge = [], []
             for k in range(17):
-                x = -36 + 72 * k / 16
-                curve = math.sqrt(max(0.0, 36 * 36 - x * x))
+                x = -35 + 70 * k / 16
+                curve = math.sqrt(max(0.0, 35 * 35 - x * x))
                 rim.append((x, up * curve))
-                edge.append((x, up * max(36 * opened, 0) if abs(up * curve) > 36 * opened else up * curve))
-            poly(rim + edge[::-1], tint(steel, 1.3 if up < 0 else 0.95))
-            y = up * 36 * opened
-            for k in range(-5, 6, 2):  # hazard stripes along the shutter's edge
-                x = k * 6
-                if abs(x) + 3 > math.sqrt(max(0.0, 36 * 36 - y * y)):
-                    continue
-                poly([(x - 3, y), (x + 1, y), (x + 4, y + up * 4), (x, y + up * 4)], tint(YELLOW, 0.75))
+                edge.append((x, up * curve * opened))
+            poly(rim + edge[::-1], tint(steel, 1.0 if up < 0 else 0.75))
             pygame.draw.lines(layer, tint(dark), False, [at(*q) for q in edge], 3 * scale)
             pygame.draw.lines(layer, tint(hot, pulse), False, [at(*q) for q in edge], scale)
-        draw_rings(True)
+        draw_shards(True)
 
         # ---- its shield: one ring for each hit it can still take
         for k in range(b.shield):
@@ -2887,14 +2698,17 @@ class Game:
             draw_glow(place(ex, ey), 46, shade(glare, round(0.5 * pulse + 0.5 * ready, 1)))
         if warping or ready > 0.5:
             draw_glow(place(0, 0), 92, shade(glare, 0.7))
-        # electric arcs from the edge of the field once it's enraged
-        if b.stage and self.state == "play" and random.random() < 0.12 * b.stage:
-            x, y = random.choice(rift)
-            arc = [place(x, y)]
+        for side in (-1, 1):
+            draw_glow(place(side * 70, 18), 26, shade(glare, round(0.5 * pulse, 1)))
+        # lightning between the eye and its shards once it's enraged
+        if b.stage and self.state == "play" and random.random() < 0.1 * b.stage:
+            x, y, _, _ = random.choice(shards)
+            arc = [place(math.copysign(38, x) * 0.9, y * 0.3)]
             for k in range(1, 7):
                 t = k / 7
-                arc.append(place(x * (1 - t * 0.6) + random.uniform(-6, 6),
-                                 y * (1 - t * 0.6) + random.uniform(-6, 6)))
+                arc.append(place(math.copysign(34, x) + (x - math.copysign(34, x)) * t + random.uniform(-6, 6),
+                                 y * t + random.uniform(-8, 8)))
+            arc.append(place(x, y))
             pygame.draw.lines(screen.surface, hot, False, arc, 3)
             pygame.draw.lines(screen.surface, WHITE, False, arc, 1)
 
