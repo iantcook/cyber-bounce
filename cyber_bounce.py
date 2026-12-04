@@ -2472,9 +2472,9 @@ class Game:
                                  (sx + math.cos(angle) * 4, sy + math.sin(angle) * 4))
 
     def draw_eye(self, b, target):
-        """A huge eye pushing through a tear in space: faceted crystal armour,
-        two rings turning around it like a gyroscope, and tendrils reaching
-        out from its sides."""
+        """A colossal war machine built around one camera eye: riveted armour,
+        antenna horns, armoured wings and segmented cable arms with claws,
+        in front of a crackling hex-field."""
         r = b.rect
         cx, cy = r.center
         hot = (PINK, ORANGE, RED)[b.stage]
@@ -2507,83 +2507,98 @@ class Game:
         def line(start, end, color, width):
             pygame.draw.line(layer, color, at(*start), at(*end), max(1, int(width * scale)))
 
-        dark, obsidian, light = (14, 8, 28), (40, 30, 70), (150, 130, 200)
-        outline = tint(hot, 0.85)
+        def lerp(a, c, t):
+            return a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t
 
-        # ---- dragon wings, spreading out of the tear and beating slowly
-        bone = (214, 200, 228)
+        dark, steel, light = (16, 12, 30), (70, 64, 104), (178, 172, 214)
+        outline = tint(hot, 0.85)
+        blink = int(self.time * 4) % 2
+
+        # ---- armoured wings: struts from a hydraulic arm, plated between
         beat = math.sin(self.time * (1.6 + 0.4 * b.stage))
-        membrane = tuple(int(a * 0.7 + c * 0.3) for a, c in zip(obsidian, shade(hot, 0.5)))
         for side in (-1, 1):
-            def wing(x, y):            # flex the far parts of the wing as it beats
-                lift = beat * 16 * (x / 300) ** 1.5
-                return side * x * (1 - 0.04 * beat), y - lift
+            def wing(x, y):            # the far parts flex as it beats
+                lift = beat * 12 * (x / 300) ** 1.5
+                return side * x * (1 - 0.03 * beat), y - lift
             shoulder, root = wing(56, -22), wing(78, 30)
             wrist = wing(168, -70)
             tips = [wing(*q) for q in ((318, -64), (316, 4), (262, 58), (178, 62))]
-
-            def scallop(a, c):         # the membrane's edge sags in between two fingers
-                return ((a[0] + c[0]) / 2 * 0.86 + wrist[0] * 0.14,
-                        (a[1] + c[1]) / 2 * 0.86 + wrist[1] * 0.14)
-            edge = [tips[0]]
-            for a, c in zip(tips, tips[1:]):
-                edge += [scallop(a, c), c]
-            pygame.draw.polygon(layer, tint(membrane), [at(*q) for q in [shoulder, wrist] + edge + [root]])
-            for q in edge[1::2]:       # veins through the membrane
-                line(wrist, q, tint(hot, 0.3 + 0.2 * pulse), 1)
-                line(((wrist[0] + q[0]) / 2, (wrist[1] + q[1]) / 2), root, tint(hot, 0.2 + 0.15 * pulse), 1)
-            if b.stage:                # torn holes once it's been hurt, where the tendrils don't reach
+            # plates: one fan of panels between each pair of struts
+            fans = [(shoulder, wrist, tips[0])] + list(zip([wrist] * 3, tips, tips[1:])) + [(wrist, tips[3], root)]
+            for k, (a, c, e) in enumerate(fans):
+                for n in range(3):     # each fan is three overlapping vanes
+                    t0, t1 = n / 3, (n + 1) / 3 + 0.04
+                    vane = [a, lerp(c, e, t0), lerp(c, e, min(1, t1))]
+                    poly(vane, tint(steel, 0.75 + 0.12 * ((k + n) % 2)), tint(dark))
+                    p0, p1 = lerp(a, lerp(c, e, t0), 0.45), lerp(a, lerp(c, e, t0), 0.95)
+                    line(p0, p1, tint(light, 0.35), 1)
+                line(c, e, tint(dark), 2)                       # its trailing edge, lit
+                line(c, e, tint(hot, 0.45 + 0.35 * pulse), 1)
+            if b.stage:                # blown-out plates, sparking, once it's been hurt
                 for k, (fx, fy, wide, tall) in enumerate(((262, -44, 15, 12), (286, -22, 9, 8))[:b.stage]):
                     hx, hy = wing(fx, fy)
-                    hole = [(hx + math.cos(a) * wide * (0.75 + 0.3 * math.sin(a * 3 + k) * (n % 2 + 0.4)) * side,
-                             hy + math.sin(a) * tall * (0.75 + 0.3 * math.cos(a * 5 + k) * (n % 2 + 0.4)))
-                            for n, a in ((n, n * math.tau / 14) for n in range(14))]
-                    poly(hole, tint(hot, 0.55), tint(hot, 0.55), 3)   # a scorched, glowing rim
-                    poly(hole, (4, 1, 12), tint(hot, 1.1), 1)
-                    disc(hx + side * 3, hy - 2, 1.2, tint(WHITE, 0.7))  # space showing through
-                    disc(hx - side * 4, hy + 3, 0.8, tint(WHITE, 0.5))
-            pygame.draw.lines(layer, tint(hot, 0.7), False, [at(*q) for q in edge], scale)
-            # the bones: a heavy arm out to the wrist, then fingers out to each point
-            line(shoulder, wrist, tint(dark), 11)
-            line(shoulder, wrist, tint(obsidian, 1.4), 8)
-            line(shoulder, wrist, tint(light, 0.7), 2)
+                    hole = [(hx + math.cos(a) * wide * (0.7 + 0.35 * (n % 2)) * side,
+                             hy + math.sin(a) * tall * (0.7 + 0.35 * (n % 2)))
+                            for n, a in ((n, n * math.tau / 12) for n in range(12))]
+                    poly(hole, tint(hot, 0.5), tint(hot, 0.5), 3)
+                    poly(hole, (4, 2, 10), tint(hot, 1.1), 1)
+                    for w in range(3):  # torn wiring hanging in the gap
+                        wx = hx + side * (w - 1) * wide * 0.4
+                        line((wx, hy - tall * 0.6), (wx + side * 2, hy + tall * 0.2 + w * 2),
+                             (CYAN, YELLOW, hot)[w], 1)
+            # the struts, with a piston driving the main arm
+            line(shoulder, wrist, tint(dark), 12)
+            line(shoulder, wrist, tint(steel, 1.3), 9)
+            line(lerp(shoulder, wrist, 0.1), lerp(shoulder, wrist, 0.9), tint(light, 0.8), 2)
+            elbow = lerp(shoulder, wrist, 0.55)
+            line(root, elbow, tint(dark), 6)                    # the piston
+            line(root, lerp(root, elbow, 0.55), tint(steel, 1.1), 4)
+            line(lerp(root, elbow, 0.5), elbow, tint(light, 0.95), 2)
             for q in tips:
                 line(wrist, q, tint(dark), 6)
-                line(wrist, q, tint(obsidian, 1.3), 4)
+                line(wrist, q, tint(steel, 1.25), 4)
                 line(wrist, q, tint(light, 0.6), 1)
-                dx, dy = q[0] - wrist[0], q[1] - wrist[1]
-                d = math.hypot(dx, dy) or 1
-                dx, dy = dx / d, dy / d
-                poly([(q[0] - dy * 3, q[1] + dx * 3), (q[0] + dy * 3, q[1] - dx * 3),
-                      (q[0] + dx * 12, q[1] + dy * 12)], tint(bone), tint(dark))
-            disc(*wrist, 7, tint(dark))
-            disc(*wrist, 5, tint(obsidian, 1.5))
-            disc(*wrist, 2.5, tint(hot, pulse))
-            # a hooked claw on the wrist
-            poly([(wrist[0] - side * 4, wrist[1] - 3), (wrist[0] + side * 4, wrist[1] - 5),
-                  (wrist[0] + side * 10, wrist[1] - 18), (wrist[0] + side * 2, wrist[1] - 11)],
-                 tint(bone), tint(dark))
+                disc(*q, 4, tint(dark))                         # a thruster at each tip
+                disc(*q, 2.5, tint(hot, pulse))
+            for x, y in (wrist, shoulder):                     # geared joints
+                for k in range(8):
+                    a = spin * side + k * math.tau / 8
+                    poly([(x + math.cos(a - 0.2) * 7, y + math.sin(a - 0.2) * 7),
+                          (x + math.cos(a - 0.15) * 10, y + math.sin(a - 0.15) * 10),
+                          (x + math.cos(a + 0.15) * 10, y + math.sin(a + 0.15) * 10),
+                          (x + math.cos(a + 0.2) * 7, y + math.sin(a + 0.2) * 7)], tint(steel, 1.2))
+                disc(x, y, 8, tint(steel, 1.1), 0)
+                disc(x, y, 8, tint(dark), 1.5)
+                disc(x, y, 3, tint(hot, pulse))
+            # a blade fixed to the wrist
+            poly([(wrist[0] - side * 4, wrist[1] - 6), (wrist[0] + side * 5, wrist[1] - 6),
+                  (wrist[0] + side * 12, wrist[1] - 22), (wrist[0] + side * 1, wrist[1] - 15)],
+                 tint(light, 0.9), tint(dark))
 
-        # ---- the tear in space behind it, wider as it gets angrier
+        # ---- a hex-field crackling behind it, wider as it gets angrier
         rift = []
         width, height = 140 + 8 * b.stage, 54 + 5 * b.stage
         for k in range(40):
             a = k * math.tau / 40
-            # a lens shape, pointed at the ends, with a slowly shifting ragged edge
-            jag = 1 + 0.05 * math.sin(k * 7.3 + self.time * 1.5) * (k % 2 * 2 - 1)
-            rift.append((math.cos(a) * width * jag,
-                         math.copysign(abs(math.sin(a)) ** 0.8, math.sin(a)) * height * jag))
-        for grow, amount in ((1.0, 0.1), (0.8, 0.18), (0.6, 0.28)):
+            rift.append((math.cos(a) * width, math.copysign(abs(math.sin(a)) ** 0.8, math.sin(a)) * height))
+        for grow, amount in ((1.0, 0.1), (0.8, 0.16), (0.6, 0.24)):
             pygame.draw.polygon(layer, shade(hot, amount * (0.8 + 0.2 * pulse)),
                                 [at(x * grow, y * grow) for x, y in rift])
-        for k in range(16):            # stars on the far side, drifting past
-            x = ((k * 53 + self.time * (10 + k)) % (width * 1.6)) - width * 0.8
-            y = math.sin(k * 2.7) * height * 0.6
-            disc(x, y, 1 + (k % 3) * 0.5, tint(WHITE, 0.4 + 0.3 * (k % 2)))
+        size = 9
+        for row in range(-6, 7):
+            for col in range(-9, 10):
+                x = col * size * 1.73 + (row % 2) * size * 0.87
+                y = row * size * 1.5
+                if (x / width) ** 2 + (y / height) ** 2 > 0.8:
+                    continue
+                lit = 0.25 + 0.3 * max(0.0, math.sin(self.time * 3 - math.hypot(x, y) * 0.05))
+                hexagon = [(x + math.cos(k * math.pi / 3 + math.pi / 6) * size * 0.9,
+                            y + math.sin(k * math.pi / 3 + math.pi / 6) * size * 0.9) for k in range(6)]
+                pygame.draw.polygon(layer, tint(hot, lit), [at(*q) for q in hexagon], scale)
         pygame.draw.polygon(layer, tint(hot, 0.3 + 0.2 * pulse), [at(*q) for q in rift], 3 * scale)
         pygame.draw.polygon(layer, tint(hot, 0.95), [at(*q) for q in rift], scale)
 
-        # ---- two rings turning around it, tilted like a gyroscope
+        # ---- a tilted track ring turning around it, carrying sensor pods
         rings = []
         for radius, squash, tilt, speed in ((128, 0.3, -0.18, 1.0),):
             ct, st = math.cos(tilt), math.sin(tilt)
@@ -2601,22 +2616,25 @@ class Game:
 
         def draw_rings(front):
             for points, marks in rings:
-                for (x0, y0, d0), (x1, y1, d1) in zip(points, points[1:]):
+                for k, ((x0, y0, d0), (x1, y1, d1)) in enumerate(zip(points, points[1:])):
                     if (d0 + d1 > 0) == front:
-                        line((x0, y0), (x1, y1), tint(dark), 3)
-                        line((x0, y0), (x1, y1), tint(light, 0.55 + 0.25 * (d0 + d1) / 2), 1)
+                        line((x0, y0), (x1, y1), tint(dark), 5)
+                        line((x0, y0), (x1, y1), tint(steel, 1.0 + 0.3 * (d0 + d1) / 2), 3)
+                        if k % 2:
+                            disc(x0, y0, 0.8, tint(light, 0.8))
                 for x, y, depth in marks:
                     if (depth > 0) == front:
-                        size = 4 + 1.5 * depth
-                        poly([(x, y - size), (x + size, y), (x, y + size), (x - size, y)],
-                             tint(light, 0.8 + 0.2 * depth), tint(hot, 0.9))
+                        size = 4.5 + 1.5 * depth
+                        poly([(x - size, y - size * 0.6), (x + size, y - size * 0.6),
+                              (x + size, y + size * 0.6), (x - size, y + size * 0.6)],
+                             tint(steel, 1.2 + 0.2 * depth), tint(dark))
+                        disc(x, y, size * 0.4, tint(glare, 0.6 + 0.4 * pulse))
 
         for radius, strength in ((150, 0.3), (110, 0.45)):
             draw_glow((cx, cy), radius, shade(hot, round(strength * pulse, 1)))
         draw_rings(False)
 
-        # ---- tendrils: long, thorned, curling arms ending in snapping jaws
-        bone = (214, 200, 228)
+        # ---- cable arms: segmented, with clawed grabbers at their ends
         length = 124 + 16 * b.stage
         for side in (-1, 1):
             for n, (bx, by, heading, curl) in enumerate(((94, -12, -0.85, 2.0), (98, 4, -0.15, 0.9), (80, 26, 0.55, -0.7))):
@@ -2625,129 +2643,131 @@ class Game:
                 steps = 16
                 for k in range(steps + 1):
                     t = k / steps
-                    chain.append((side * x, y, 10 * (1 - t) ** 0.8 + 2))
+                    chain.append((side * x, y, 9 * (1 - t) ** 0.7 + 2.5))
                     angle = (heading + curl * t * t
                              + math.sin(self.time * 2.4 - k * 0.45 + n * 2.1 + side) * 0.35 * t)
                     x += math.cos(angle) * length / steps
                     y += math.sin(angle) * length / steps
-                for extra, color in ((3, outline), (0, tint(obsidian, 1.1))):
+                for extra, color in ((3, tint(dark)), (0, tint(steel, 0.9))):
                     for (x0, y0, s0), (x1, y1, _) in zip(chain, chain[1:]):
                         line((x0, y0), (x1, y1), color, s0 * 2 + extra)
                         disc(x1, y1, (s0 * 2 + extra) / 2 - 0.5, color)
-                for k in range(1, steps):               # thorns, raked back towards its body
+                for k in range(1, steps):               # armoured segment collars
                     (x0, y0, _), (x1, y1, size), (x2, y2, _) = chain[k - 1], chain[k], chain[k + 1]
                     d = math.hypot(x2 - x0, y2 - y0) or 1
                     dx, dy = (x2 - x0) / d, (y2 - y0) / d
-                    spike = 4 + size * 0.9
-                    for flip in ((-1, 1) if k % 2 else (1, -1))[:1 + (k % 3 == 0)]:
-                        nx, ny = -dy * flip, dx * flip
-                        poly([(x1 + nx * size - dx * 2, y1 + ny * size - dy * 2),
-                              (x1 + nx * size + dx * 2.5, y1 + ny * size + dy * 2.5),
-                              (x1 + nx * (size + spike) - dx * spike * 0.8,
-                               y1 + ny * (size + spike) - dy * spike * 0.8)],
-                             tint(bone, 0.8 + 0.2 * (1 - k / steps)), tint(dark))
-                for (x0, y0, _), (x1, y1, _) in zip(chain[:12], chain[1:12]):
-                    line((x0, y0), (x1, y1), tint(hot, 0.45 + 0.45 * pulse), 1)
-                # the jaws at its tip, snapping open and shut
+                    nx, ny = -dy, dx
+                    collar = size + 1.5
+                    poly([(x1 + nx * collar - dx * 2, y1 + ny * collar - dy * 2),
+                          (x1 + nx * collar + dx * 2, y1 + ny * collar + dy * 2),
+                          (x1 - nx * collar + dx * 2, y1 - ny * collar + dy * 2),
+                          (x1 - nx * collar - dx * 2, y1 - ny * collar - dy * 2)],
+                         tint(light, 0.75 - 0.25 * (k / steps)), tint(dark))
+                    if k % 4 == 2:     # a running light
+                        disc(x1, y1, 1.6, tint(hot, 0.5 + 0.5 * ((k // 4 + int(self.time * 6)) % 2)))
+                # a three-fingered grabber at the tip, clamping open and shut
                 (x0, y0, _), (x1, y1, _) = chain[-3], chain[-1]
                 d = math.hypot(x1 - x0, y1 - y0) or 1
                 dx, dy = (x1 - x0) / d, (y1 - y0) / d
-                bite = max(0.0, math.sin(self.time * 3.2 + n * 1.9 + side * 0.7)) ** 3
-                gape = 0.25 + 0.75 * bite + 0.4 * ready
-                disc(x1 + dx * 6, y1 + dy * 6, 5 + 4 * gape, tint(hot, 0.6 + 0.4 * pulse))
-                for flip in (-1, 1):
-                    nx, ny = -dy * flip, dx * flip
-                    def jaw(f, s):              # f forwards along the tip, s out to the side
-                        return (x1 + dx * f * 1.6 + nx * s * 1.6, y1 + dy * f * 1.6 + ny * s * 1.6)
-                    poly([jaw(-3, 1), jaw(-1, 5 + 3 * gape), jaw(7, 6 + 7 * gape),
-                          jaw(15, 2 + 6 * gape), jaw(12, 1 + 4 * gape), jaw(5, 1.5)],
-                         tint(bone), tint(dark))
-                    for f in (3, 7, 11):        # fangs along the inside of each jaw
-                        inner = 1.5 + gape * (f / 2.2)
-                        poly([jaw(f - 1.5, inner), jaw(f + 1.5, inner), jaw(f + 0.5, inner - 3.5)],
-                             tint(WHITE, 0.95), tint(dark))
-                    line(jaw(-1, 5 + 3 * gape), jaw(7, 6 + 7 * gape), tint(hot, 0.4 + 0.4 * pulse), 1)
+                grip = max(0.0, math.sin(self.time * 3.2 + n * 1.9 + side * 0.7)) ** 3
+                gape = 0.25 + 0.75 * grip + 0.4 * ready
+                disc(x1, y1, 7, tint(dark))
+                disc(x1, y1, 5.5, tint(steel, 1.3))
+                disc(x1 + dx * 3, y1 + dy * 3, 2.5 + 2 * gape, tint(hot, 0.6 + 0.4 * pulse))
+                for flip in (-1, 0, 1):
+                    spread = flip * (0.35 + 0.6 * gape)
+                    ca, sa = math.cos(spread), math.sin(spread)
+                    fx, fy = dx * ca - dy * sa, dx * sa + dy * ca          # this finger's direction
+                    gx, gy = -fy, fx
+                    bend = -flip * 0.9 if flip else 0.0
 
-        # ---- the hull: faceted crystal armour. Its outline is where orbs bounce off.
+                    def finger(f, s):
+                        return (x1 + fx * f + gx * (s + bend * f * f / 18),
+                                y1 + fy * f + gy * (s + bend * f * f / 18))
+                    poly([finger(3, -2.5), finger(12, -2), finger(19, 0), finger(12, 2), finger(3, 2.5)],
+                         tint(light, 0.95), tint(dark))
+                    disc(*finger(10, 0), 1.6, tint(dark))
+
+        # ---- the hull: riveted armour plating. Its outline is where orbs bounce off.
         hull = b.hull()
         inner = []
         for x, y in hull:
             d = math.hypot(x, y) or 1
             inner.append((x / d * 46, y / d * 46))
-        facets = []
         for i in range(len(hull)):
             j = (i + 1) % len(hull)
-            mid = ((hull[i][0] + hull[j][0]) / 2, (hull[i][1] + hull[j][1]) / 2)
-            facets += [(inner[i], hull[i], mid), (inner[i], mid, inner[j]), (inner[j], mid, hull[j])]
-        for tri in facets:
-            mx = sum(p[0] for p in tri) / 3
-            my = sum(p[1] for p in tri) / 3
+            plate = [inner[i], hull[i], hull[j], inner[j]]
+            mx = sum(q[0] for q in plate) / 4
+            my = sum(q[1] for q in plate) / 4
             d = math.hypot(mx, my) or 1
             lit = (-0.55 * mx - 0.85 * my) / d          # light from the top left
-            poly(tri, tint(obsidian, 1.0 + 0.6 * lit), tint(dark))
-        for (x0, y0), (x1, y1) in zip(inner, hull):    # glowing seams between the plates
-            line((x0, y0), (x1, y1), tint(dark), 3)
-            line((x0, y0), (x1, y1), tint(hot, 0.35 + 0.4 * pulse), 1)
-        for i in range(len(hull)):                     # spines along its upper edges
+            poly(plate, tint(steel, 1.0 + 0.35 * lit), tint(dark), 1.5)
+            # a raised inner panel on each plate, with a bevel
+            panel = [lerp((mx, my), q, 0.72) for q in plate]
+            poly(panel, tint(steel, 1.12 + 0.35 * lit), tint(dark))
+            line(panel[0], panel[1], tint(light, 0.6 + 0.3 * lit), 1)
+            for q in plate:            # rivets in the corners
+                rx, ry = lerp(q, (mx, my), 0.14)
+                disc(rx, ry, 1.6, tint(dark))
+                disc(rx - 0.4, ry - 0.4, 0.9, tint(light, 0.9))
+        for i, (x0, y0) in enumerate(hull):           # cooling vents on the side plates
+            x1, y1 = hull[(i + 1) % len(hull)]
+            if abs(x0 + x1) < 140 or y0 + y1 < -30:
+                continue
+            for k in range(4):
+                t = 0.3 + k * 0.12
+                px, py = lerp(lerp((x0, y0), (x1, y1), t), (0, 0), 0.22)
+                line((px - 5 * (1 if x0 > 0 else -1), py - 2), (px + 5 * (1 if x0 > 0 else -1), py + 2), tint(dark), 2)
+                line((px - 5 * (1 if x0 > 0 else -1), py - 2), (px + 5 * (1 if x0 > 0 else -1), py + 2),
+                     tint(hot, 0.3 + 0.3 * pulse), 1)
+        for i in range(len(hull)):                     # fins along its upper edges
             j = (i + 1) % len(hull)
             (x0, y0), (x1, y1) = hull[i], hull[j]
             if y0 + y1 > -20:
                 continue
-            length = math.hypot(x1 - x0, y1 - y0)
-            nx, ny = (y1 - y0) / length, -(x1 - x0) / length
+            seg = math.hypot(x1 - x0, y1 - y0)
+            nx, ny = (y1 - y0) / seg, -(x1 - x0) / seg
+            ux, uy = (x1 - x0) / seg, (y1 - y0) / seg
             for t in (0.25, 0.5, 0.75):
                 px, py = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
-                poly([(px - (x1 - x0) / length * 4, py - (y1 - y0) / length * 4),
-                      (px + nx * 10, py + ny * 10),
-                      (px + (x1 - x0) / length * 4, py + (y1 - y0) / length * 4)],
-                     tint(light, 0.7), tint(dark))
-        # an engraved rune on each outer facet
-        for i in range(len(hull)):
-            (x0, y0), (x1, y1), (x2, y2) = inner[i], hull[i], hull[(i + 1) % len(hull)]
-            gx, gy = (x0 + x1 * 1.4 + x2 * 0.6) / 3, (y0 + y1 * 1.4 + y2 * 0.6) / 3
-            if abs(gy) > 30:
-                gy *= 0.8
-            strokes = ((-4, -4, 4, -4), (0, -4, 0, 4), (-4, 4 - i % 3 * 4, 4, i % 2 * 4 - 2))
-            for sx0, sy0, sx1, sy1 in strokes:
-                line((gx + sx0, gy + sy0), (gx + sx1, gy + sy1), tint(dark), 2.5)
-                line((gx + sx0, gy + sy0), (gx + sx1, gy + sy1),
-                     tint(hot, 0.3 + 0.35 * pulse * (0.5 + 0.5 * math.sin(self.time * 2 + i))), 1)
-        # a polished rim with a fine inner edge, studded with gems
+                poly([(px - ux * 4, py - uy * 4), (px - ux * 2 + nx * 8, py - uy * 2 + ny * 8),
+                      (px + ux * 3 + nx * 8, py + uy * 3 + ny * 8), (px + ux * 4, py + uy * 4)],
+                     tint(steel, 1.2), tint(dark))
+        # readouts: rows of lights flickering across the lower plates
+        for side in (-1, 1):
+            for row in range(2):
+                for k in range(5):
+                    on = (k * 7 + row * 3 + int(self.time * (5 + 3 * b.stage)) * (k + 1)) % 4 != 0
+                    x, y = side * (52 + k * 6), 18 + row * 5
+                    poly([(x - 2, y - 1.5), (x + 2, y - 1.5), (x + 2, y + 1.5), (x - 2, y + 1.5)],
+                         tint(glare if on else dark, 0.9 if on else 1.0))
+        # a steel rim with indicator lights at each corner
         rim = [(x * 0.87, y * 0.84) for x, y in hull]
-        pygame.draw.polygon(layer, tint(light, 0.6), [at(*q) for q in hull], int(5 * scale))
-        pygame.draw.polygon(layer, tint(light, 1.05), [at(*q) for q in hull], int(1.5 * scale))
+        pygame.draw.polygon(layer, tint(steel, 1.35), [at(*q) for q in hull], int(5 * scale))
+        pygame.draw.polygon(layer, tint(light, 0.9), [at(*q) for q in hull], int(1.5 * scale))
         pygame.draw.polygon(layer, tint(dark), [at(x * 0.95, y * 0.92) for x, y in hull], scale)
-        pygame.draw.polygon(layer, tint(light, 0.45), [at(*q) for q in rim], scale)
-        for x, y in rim:
-            size = 4.5 if abs(y) > 20 else 5.5
-            poly([(x, y - size), (x + size * 0.8, y), (x, y + size), (x - size * 0.8, y)],
-                 tint(glare, 0.6 + 0.4 * pulse), tint(light, 1.1))
-            poly([(x, y - size), (x + size * 0.8, y), (x, y)], tint(glare, 0.95))
-            disc(x - 1, y - size * 0.4, 1, WHITE)
-        # filigree scrolls curling out from the eye on each side
+        for k, (x, y) in enumerate(rim):
+            disc(x, y, 3.6, tint(dark))
+            disc(x, y, 2.6, tint(glare if (k + blink) % 2 or ready else steel, 0.6 + 0.4 * pulse))
+            disc(x - 0.8, y - 0.8, 0.8, WHITE)
+        # power conduits running out from the eye on each side
         for side in (-1, 1):
             for up in (-1, 1):
-                points = []
-                for k in range(15):
-                    t = k / 14
-                    a = math.pi * (0.2 + 1.7 * t)
-                    radius = 11 * (1 - 0.6 * t)
-                    points.append((side * (60 + 8 * t + math.cos(a) * radius * 0.9),
-                                   up * (14 + math.sin(a) * radius)))
-                pygame.draw.lines(layer, tint(dark), False, [at(*q) for q in points], 3 * scale)
-                pygame.draw.lines(layer, tint(light, 0.95), False, [at(*q) for q in points], scale)
-                line((side * 46, up * 6), points[0], tint(dark), 3)
-                line((side * 46, up * 6), points[0], tint(light, 0.95), 1)
-                disc(*points[-1], 2, tint(glare, 0.6 + 0.4 * pulse))
-            line((side * 46, 0), (side * 82, 0), tint(dark), 3)
-            line((side * 46, 0), (side * 82, 0), tint(light, 0.8), 1)
-            disc(side * 84, 0, 3, tint(light, 1.0))
-            disc(side * 84, 0, 1.8, tint(glare, pulse))
+                pipe = [(side * 44, up * 10), (side * 58, up * 14), (side * 74, up * 14), (side * 84, up * 6)]
+                pygame.draw.lines(layer, tint(dark), False, [at(*q) for q in pipe], 6 * scale)
+                pygame.draw.lines(layer, tint(light, 0.7), False, [at(*q) for q in pipe], 4 * scale)
+                pygame.draw.lines(layer, tint(hot, 0.4 + 0.4 * pulse), False, [at(*q) for q in pipe], scale)
+                for q in pipe[1:3]:     # couplings
+                    poly([(q[0] - 2.5, q[1] - 4), (q[0] + 2.5, q[1] - 4), (q[0] + 2.5, q[1] + 4),
+                          (q[0] - 2.5, q[1] + 4)], tint(steel, 1.4), tint(dark))
+            disc(side * 86, 0, 6, tint(dark))
+            disc(side * 86, 0, 4.5, tint(steel, 1.3))
+            disc(side * 86, 0, 2.5, tint(glare, pulse))
         pygame.draw.polygon(layer, outline, [at(*q) for q in hull], int(2 * scale))
         paths = self.draw_molten_cracks(b, layer, at, scale, tint, hot, (255, 240, 200), pulse)
 
-        # ---- horns: a great curling pair on top, and a smaller pair beside them
-        def horn(base, bend, tip, width, rings):
+        # ---- antenna horns: banded masts with beacons on their tips
+        def horn(base, bend, tip, width, bands):
             left, right = [], []
             for k in range(13):
                 t = k / 12
@@ -2756,29 +2776,39 @@ class Game:
                 tx = 2 * (1 - t) * (bend[0] - base[0]) + 2 * t * (tip[0] - bend[0])
                 ty = 2 * (1 - t) * (bend[1] - base[1]) + 2 * t * (tip[1] - bend[1])
                 d = math.hypot(tx, ty) or 1
-                half = width * (1 - t) ** 1.2 / 2
+                half = width * (1 - 0.75 * t) / 2
                 left.append((x - ty / d * half, y + tx / d * half))
                 right.append((x + ty / d * half, y - tx / d * half))
-            poly(left + right[::-1], tint(bone, 0.75), tint(dark))
-            poly(left + [((l[0] + r[0]) / 2, (l[1] + r[1]) / 2) for l, r in zip(left, right)][::-1],
-                 tint(bone, 0.95))      # the lit side
-            for k in range(1, rings + 1):   # ridges round the horn
-                n = k * 10 // (rings + 1)
-                line(left[n], right[n], tint(dark), 1.5)
-            disc(*left[-1], 1.5, tint(hot, pulse))
+            poly(left + right[::-1], tint(steel, 1.0), tint(dark))
+            poly(left + [((l[0] + q[0]) / 2, (l[1] + q[1]) / 2) for l, q in zip(left, right)][::-1],
+                 tint(steel, 1.35))     # the lit side
+            for k in range(1, bands + 1):   # armoured bands round the mast
+                m = k * 11 // (bands + 1)
+                a, c = left[m], right[m]
+                ex, ey = (left[m + 1][0] - a[0]) * 0.6, (left[m + 1][1] - a[1]) * 0.6
+                poly([a, c, (c[0] + ex, c[1] + ey), (a[0] + ex, a[1] + ey)], tint(light, 0.8), tint(dark))
+            tip_x, tip_y = (left[-1][0] + right[-1][0]) / 2, (left[-1][1] + right[-1][1]) / 2
+            disc(tip_x, tip_y, 3.5, tint(dark))
+            disc(tip_x, tip_y, 2.5, tint(glare if blink or ready else hot, 0.5 + 0.5 * pulse))
 
         for side in (-1, 1):
-            horn((side * 84, -22), (side * 118, -40), (side * 150, -26), 13, 3)
-            horn((side * 44, -32), (side * 60, -86), (side * 142, -66), 26, 5)
+            horn((side * 84, -22), (side * 118, -40), (side * 150, -26), 12, 3)
+            horn((side * 44, -32), (side * 60, -86), (side * 142, -66), 22, 5)
 
-        # ---- the great eye: a toothed ring turning around it
+        # ---- the great eye: a camera lens in a geared mount
         disc(0, 0, 42, tint(dark))
-        for k in range(16):
-            a = -spin * 1.2 + k * math.tau / 16
-            poly([(math.cos(a - 0.09) * 37, math.sin(a - 0.09) * 37),
-                  (math.cos(a) * 45, math.sin(a) * 45),
-                  (math.cos(a + 0.09) * 37, math.sin(a + 0.09) * 37)], tint(light, 0.85), tint(dark))
-        disc(0, 0, 38.5, tint(obsidian, 1.3), 3.5)
+        for k in range(18):            # gear teeth turning round the mount
+            a = -spin * 1.2 + k * math.tau / 18
+            ca, sa = math.cos(a), math.sin(a)
+            poly([(ca * 38 - sa * 3.5, sa * 38 + ca * 3.5), (ca * 44 - sa * 2.5, sa * 44 + ca * 2.5),
+                  (ca * 44 + sa * 2.5, sa * 44 - ca * 2.5), (ca * 38 + sa * 3.5, sa * 38 - ca * 3.5)],
+                 tint(steel, 1.3), tint(dark))
+        disc(0, 0, 39, tint(steel, 1.4), 4)
+        for k in range(36):            # a focus ring with tick marks
+            a = spin * 0.8 + k * math.tau / 36
+            reach = 33 if k % 3 else 31
+            line((math.cos(a) * 36.5, math.sin(a) * 36.5), (math.cos(a) * reach, math.sin(a) * reach),
+                 tint(light if k % 3 else glare, 0.8), 1)
         disc(0, 0, 36, outline, 1.5)
         for k in range(6):             # the white of the eye, bloodshot towards the rim
             t = k / 5
@@ -2815,20 +2845,23 @@ class Game:
         poly(slit, (6, 2, 12), tint(YELLOW, pulse), 1)
         disc(ex - 7, ey - 8, 3.5, WHITE)
         disc(ex + 6, ey + 8, 1.8, tint(WHITE, 0.8))
-        # crystal eyelids with fangs: it blinks, narrows when angry, and opens to attack
-        blink = max(0.0, 1 - abs((self.time % 4.6) - 0.12) / 0.12)
-        opened = clamp(0.8 - 0.12 * b.stage + 0.3 * ready - blink * (1 - ready), 0.04, 1.0)
+        # blast shutters: they snap shut, close in when it's angry, and open to attack
+        shut = max(0.0, 1 - abs((self.time % 4.6) - 0.12) / 0.12)
+        opened = clamp(0.8 - 0.12 * b.stage + 0.3 * ready - shut * (1 - ready), 0.04, 1.0)
         for up in (-1, 1):
             rim, edge = [], []
             for k in range(17):
                 x = -36 + 72 * k / 16
                 curve = math.sqrt(max(0.0, 36 * 36 - x * x))
                 rim.append((x, up * curve))
-                edge.append((x, up * curve * opened))
-            poly(rim + edge[::-1], tint(obsidian, 1.35 if up < 0 else 0.95))
-            for k in range(2, 15, 2):   # fangs along the lid
-                x, y = edge[k]
-                poly([(x - 2.5, y), (x + 2.5, y), (x, y - up * 6)], tint(light, 0.95), tint(dark))
+                edge.append((x, up * max(36 * opened, 0) if abs(up * curve) > 36 * opened else up * curve))
+            poly(rim + edge[::-1], tint(steel, 1.3 if up < 0 else 0.95))
+            y = up * 36 * opened
+            for k in range(-5, 6, 2):  # hazard stripes along the shutter's edge
+                x = k * 6
+                if abs(x) + 3 > math.sqrt(max(0.0, 36 * 36 - y * y)):
+                    continue
+                poly([(x - 3, y), (x + 1, y), (x + 4, y + up * 4), (x, y + up * 4)], tint(YELLOW, 0.75))
             pygame.draw.lines(layer, tint(dark), False, [at(*q) for q in edge], 3 * scale)
             pygame.draw.lines(layer, tint(hot, pulse), False, [at(*q) for q in edge], scale)
         draw_rings(True)
@@ -2854,7 +2887,7 @@ class Game:
             draw_glow(place(ex, ey), 46, shade(glare, round(0.5 * pulse + 0.5 * ready, 1)))
         if warping or ready > 0.5:
             draw_glow(place(0, 0), 92, shade(glare, 0.7))
-        # lightning crackling from the edge of the tear once it's enraged
+        # electric arcs from the edge of the field once it's enraged
         if b.stage and self.state == "play" and random.random() < 0.12 * b.stage:
             x, y = random.choice(rift)
             arc = [place(x, y)]
